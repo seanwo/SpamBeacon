@@ -1,6 +1,6 @@
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import {source,launch,ready,find,badge,subject,removeButton,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,skipBatchWait} from './helpers/window.mjs';
+import {html,source,launch,ready,find,badge,subject,removeButton,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,skipBatchWait} from './helpers/window.mjs';
 
 test('terms start unchecked and cancelling confirmation makes no requests',async()=>{
   const ctx=await launch(), {els}=ctx;
@@ -273,9 +273,10 @@ test('privacy warning and fixed reasons follow the confirmed destinations',async
   assert.equal(els.privacy.textContent,disclosure);
   assert.equal(els.warning.hidden,true);
   assert.equal(els.orgWarning.hidden,false);
+  assert.ok(html.split('id="orgWarning"')[1].split('</p>')[0].includes('Each report includes the complete original email, including headers and attachments.'));
   assert.equal(els.orgDisclosure.tag,'strong');
   assert.equal(els.orgDisclosure.textContent,'Spam.org may share the email with the sender and publish its subject.');
-  assert.equal(els.sensitiveMail.textContent,'Do not report messages containing personal, financial, confidential, or authentication information.');
+  assert.equal(els.sensitiveMail.textContent,'Do not report confidential messages or messages containing sensitive personal information, financial or payment details, passwords, or authentication codes.');
   ctx.add('Spamhaus only');
   await ctx.send(false);
   assert.equal(els.warning.hidden,false);
