@@ -1,9 +1,11 @@
-import {cardHighlight} from './feedback.mjs';
+import {cardHighlight,detailToggle} from './feedback.mjs';
 import {symbol} from './views.mjs';
 import {primary,optionalServices,manualServices} from './services.mjs';
 import {optionalChoice,status as messageStatus} from './queue.mjs';
 
-export function createCard(row,{ui,configure,onChoose,onRemove}){
+let disclosureId=0;
+
+export function createCard(row,{ui,configure,onChoose,onRemove,showsError}){
   const card = document.createElement('article');
   card.tabIndex=-1;
   const highlight=cardHighlight(card);
@@ -37,7 +39,13 @@ export function createCard(row,{ui,configure,onChoose,onRemove}){
     const outcome=part('span','',state,'badge');
     outcome.setAttribute('role','status');
     outcome.setAttribute('aria-label',name);
-    const error=part('small','',card,'errorText');
+    const message=part('div','',card,'messageLine');
+    const field=part('small','',message,'errorText');
+    const toggle=part('button','Details',message,'link detailToggle');
+    toggle.setAttribute('aria-label',name+' error details');
+    const detail=part('small','',card,'diagnostics');
+    detail.id='errorDetails'+(++disclosureId);
+    const error={field,update:detailToggle(toggle,detail)};
     return {line,label,state,outcome,error};
   }
 
@@ -47,10 +55,11 @@ export function createCard(row,{ui,configure,onChoose,onRemove}){
     return reports.results[slot]?.label||'Pending';
   }
 
-  function showError(field,slot,enabled=true){
+  function showError({field,update},slot,enabled=true){
     const result=reports.results[slot];
     field.textContent=reports[slot]==='failed'&&result?result.label:'';
-    field.hidden=!enabled||!field.textContent;
+    field.hidden=!enabled||!field.textContent||!!showsError?.(row,slot,field.textContent);
+    update(field.hidden?'':result.detail);
   }
 
   function draw(context){
@@ -81,7 +90,7 @@ export function createCard(row,{ui,configure,onChoose,onRemove}){
       select.disabled=busy||!canChoose;
       select.checked=!!reports[slot];
       label.hidden=!locked;
-      config.hidden=locked||tooSmall||enabled;
+      config.hidden=locked||tooSmall||canChoose;
       config.disabled=busy;
       config.textContent=hasKeys?'Review Settings':'Configure API key';
       outcome.hidden=!config.hidden;
@@ -101,7 +110,7 @@ export function createCard(row,{ui,configure,onChoose,onRemove}){
     };
   }
 
-  function manualControl({slot,name,createTab}){
+  function manualControl({slot,name,disclosure,createTab}){
     const line = part('div','',card,'manualRow');
     const prepare = part('button','',line,'manualButton');
     const label = part('span','',prepare);
@@ -110,6 +119,10 @@ export function createCard(row,{ui,configure,onChoose,onRemove}){
     const status = part('span','',line,'manualStatus');
     status.setAttribute('role','status');
     status.setAttribute('aria-label',name);
+    const note=part('small',disclosure,card,'manualDisclosure');
+    note.prepend(symbol('eye'));
+    note.id='manualDisclosure'+(++disclosureId);
+    prepare.setAttribute('aria-describedby',note.id);
     const controller = createTab(row.raw, state => {
       label.textContent = state.label;
       prepare.disabled = state.disabled;

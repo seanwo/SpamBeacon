@@ -10,6 +10,7 @@
 <body>
 <svg width="0" height="0" class="symbols" aria-hidden="true">
   <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="openSite" viewBox="0 0 20 20"><path d="M11 3h6v6M17 3l-9 9M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></symbol>
   <symbol id="statusCheck" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" stroke-width="2.4"/></symbol>
   <symbol id="statusAlert" viewBox="0 0 24 24">
@@ -35,17 +36,17 @@
   <button id="done" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Done</button>
 </header>
 <section id="settings" aria-label="Settings" hidden>
+  <div class="panel" id="keyPanels"></div>
+  <small class="tip reminders">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
+    <span><b>Tip</b> — Save keys only on trusted devices. Changes apply now.</span>
+  </small>
   <section class="panel" id="webmailAccess" aria-labelledby="accessTitle">
     <h3 id="accessTitle">Webmail access<span> · Optional</span></h3>
     <small>Allow ongoing access to use Capture without clicking the toolbar icon.</small>
     <div id="accessChoices"></div>
     <small id="accessStatus" class="error" role="status"></small>
   </section>
-  <div class="panel" id="keyPanels"></div>
-  <small class="tip reminders">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
-    <span><b>Tip</b> — Only remember keys on a trusted computer. Storage changes for existing keys and terms preferences take effect immediately.</span>
-  </small>
 </section>
 <section id="help" aria-labelledby="helpTitle" hidden>
   <p>Select your email provider to view instructions.</p>
@@ -89,7 +90,7 @@
       <li><b>Import .eml</b> — Under the sender’s details, select <b>⋯ → Export</b>, then import or drag the file into SpamBeacon.</li>
     </ol>
   </details>
-  <p class="tip"><b>Tip</b> — The toolbar icon gives temporary access. For ongoing access, choose your provider when Capture asks or use Settings → Webmail access.</p>
+  <p class="tip"><b>Tip</b> — Toolbar access is temporary. Set ongoing access in Settings.</p>
 </section>
 <main id="review">
   <div class="tools">
@@ -133,10 +134,16 @@
       <div id="notice" role="status"></div>
       <span>Add messages with Capture, Paste source, or Import .eml.</span>
     </div>
+    <button id="noticeToggle" class="link detailToggle" aria-label="Notification details" hidden>Details</button>
     <button id="dismissNotice" class="dismiss" aria-label="Dismiss notification" hidden><svg aria-hidden="true"><use href="#statusClose"/></svg></button>
   </div>
+  <small class="diagnostics" id="noticeDetails" tabindex="0" hidden></small>
   <button class="link" id="dismissImport" hidden>Dismiss import summary</button>
-  <small id="deliveryWarning"></small>
+  <div class="messageLine">
+    <small id="deliveryWarning"></small>
+    <button id="warningToggle" class="link detailToggle" aria-label="Delivery details" hidden>Details</button>
+  </div>
+  <small class="diagnostics" id="warningDetails" tabindex="0" hidden></small>
   <div class="row space heading">
     <h2>Review queue <span id="count">0</span></h2><button id="clear">Clear all</button>
   </div>
@@ -148,7 +155,7 @@
   <div id="list" aria-label="Queued messages" role="region" tabindex="0"></div>
   <div id="empty">
     <strong>Add your first message</strong>
-    <p><em>Tip: Paste with ⌘V (macOS) or Ctrl+V (Windows/Linux), or drag .eml files here.</em></p>
+    <p><em>Tip: Paste with ⌘V or Ctrl+V, or drag .eml files here.</em></p>
     <button id="emptyGuide" class="link">View webmail instructions</button>
   </div>
   <p id="privacy">Each report includes the complete original email. Spam.org may share it with the sender and make the subject public. Skip sensitive mail.</p>
@@ -237,7 +244,7 @@
 <dialog id="firstUse" aria-labelledby="firstUseTitle">
   <h2 id="firstUseTitle" tabindex="-1" autofocus>How SpamBeacon uses your data</h2>
   <p>The toolbar icon grants temporary tab access. You can also allow ongoing access to individual webmail providers through Capture or Settings. It looks for visible or selected original message source in the active tab only when you click the toolbar icon or <b>Capture</b>. SpamBeacon keeps captured, pasted, and imported emails in memory for review until you remove them or close this window.</p>
-  <p>After you confirm, SpamBeacon sends the complete email, including attachments, to Spamhaus and, if selected, Spam.org. Spam.org may share it with the sender and make the subject public.</p>
+  <p>After you confirm, SpamBeacon sends the complete email, including attachments, to Spamhaus and, if selected, Spam.org. Spamhaus treats submitted content as non-confidential and may share it with third parties. Spam.org may share the email with the sender and make the subject public.</p>
   <p><b>Prepare SpamCop</b> copies the complete email into SpamCop’s web form. SpamCop can read it immediately, before you submit the form.</p>
   <p>Each API key goes only to its service to check access and send reports. Keys stay in memory unless you choose to save them on this device.</p>
   <p><b>Skip sensitive email.</b> <a href="https://seanwolabs.com/spambeacon/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
@@ -250,13 +257,20 @@
 <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">
   <h2 id="confirmTitle">Submit reports?</h2>
   <p id="confirmText"></p>
+  <p id="retryWarning" hidden></p>
   <table>
     <thead><tr><th>Service</th><th>New</th><th>Retries</th><th>Total</th></tr></thead>
     <tbody id="serviceRows"></tbody>
   </table>
   <p id="dependencies" hidden></p>
   <p id="reasons"></p>
-  <p id="warning"></p>
+  <p id="warning" class="privacyWarning"></p>
+  <p id="orgWarning" class="privacyWarning" hidden>
+    <strong>Privacy warning</strong>
+    <span>Each report includes the complete original email.</span>
+    <strong id="orgDisclosure">Spam.org may share the email with the sender and publish its subject.</strong>
+    <span id="sensitiveMail">Do not report messages containing personal, financial, confidential, or authentication information.</span>
+  </p>
   <p>By confirming, you agree to the <span id="reportTerms"></span> and confirm you reviewed the messages and have permission to share them.</p>
   <div class="row"><button id="cancelSend" autofocus>Cancel</button><button class="primary" id="confirmSend">Confirm Submission</button></div>
 </dialog>

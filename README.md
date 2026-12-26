@@ -12,7 +12,7 @@ Capture, paste, or import suspicious emails, review them, and submit reports to 
 
 <p align="center">
   <img src="docs/images/main.screenshot.webp" width="48%" alt="SpamBeacon review queue with one pending Spamhaus report and optional Spam.org and SpamCop controls">
-  <img src="docs/images/settings.screenshot.webp" width="48%" alt="SpamBeacon settings with optional webmail access enabled for all three providers and separate API key controls for Spamhaus and Spam.org">
+  <img src="docs/images/settings.screenshot.webp" width="48%" alt="SpamBeacon settings with Spamhaus and Spam.org API key controls and optional webmail access enabled for Gmail and Outlook.com, with Yahoo Mail unchecked">
 </p>
 
 ### Supported reporting services
@@ -53,6 +53,8 @@ To get started, you only need a Spamhaus account and API key. Spam.org and SpamC
 3. Accept the terms if you agree.
 4. On a trusted computer, you can select **Remember on this device** to keep the key between browser sessions.
 5. If you’re using Spam.org, repeat steps 2–4 with your Spam.org key. Click **Done** to return to the queue.
+
+If a service rejects a saved key, **Key invalid** stays visible in Settings. Use **Check API** to recheck it, enter a replacement, or choose **Forget Key**. After restoring access, review and confirm any retries.
 
 ## Add messages
 
@@ -98,7 +100,7 @@ You can use **Import .eml** with any email provider or app that lets you downloa
 - **Outlook.com (Hotmail)** — Right-click the email and choose **Download**.
 - **Proton Mail** — Open the message and choose **⋯ → Export** under the sender’s details.
 
-Drag one or more `.eml` files into the review window, or click **Import .eml** → **Choose files**.
+Drag one or more `.eml` files into the review window, or click **Import .eml** → **Choose files**. If a multi-file import includes invalid files, select **Details** to see why.
 
 **iCloud Mail and Proton Mail** require this method because their webmail source views show only the headers and omit the message body.
 
@@ -114,7 +116,11 @@ Reporting spam does not guarantee that the sender will be blocked or that simila
 
 ### Spamhaus
 
-Click **Submit Reports**, check the destinations and reasons, then click **Confirm Submission**. Keep the review window open until submission finishes.
+Spamhaus treats submitted content as non-confidential and may share it with third parties.
+
+Click **Submit Reports**, check the destinations and reasons, then click **Confirm Submission**. Keep the review window open until submission finishes. If a warning appears, select **Details** when available to see individual errors and status codes. If delivery is uncertain, check the relevant dashboard before retrying.
+
+SpamBeacon checks your Spamhaus key once per confirmed batch, including retries for Spam.org alone. If the check fails, no emails are sent.
 
 Each report includes the reason “I received this unsolicited email and suspect it is spam.”
 
@@ -123,6 +129,8 @@ To view your reports, select **Dashboard → [Spamhaus Dashboard](https://submit
 ### Spam.org (optional)
 
 Select **Also submit to Spam.org** only for messages you never subscribed to. Messages must be at least 100 bytes. Make your selection before clicking **Submit Reports**. Each complaint uses the reason **Not Subscribed**.
+
+For each confirmed batch that includes Spam.org, SpamBeacon checks the key once with an empty request. If either key check fails, the entire batch stops before any email is sent. Select **Review Settings** to check or replace the key, then confirm the batch again. You can also uncheck Spam.org for messages that Spamhaus hasn’t accepted yet.
 
 Spam.org may share the original with the sender and make the subject public.
 
@@ -149,7 +157,7 @@ Read the [Privacy Policy](PRIVACY.md) for details about data access, storage, an
 
 ### Browser permissions
 
-SpamBeacon requires access to four reporting sites at installation. Spam.org and SpamCop remain optional to use.
+Spamhaus is the only reporting site required at installation. Your browser may ask for optional access when you check a Spam.org key or prepare or retry a SpamCop report. You can revoke access in your browser’s extension settings.
 
 Ongoing webmail access is optional. If you enable it, the browser grants permission to read and change data across the selected provider’s listed sites, including your inbox. SpamBeacon looks for message source only when you click **Capture** or the toolbar icon. It never monitors or changes your mailbox. Paste and import work without webmail access.
 
@@ -159,15 +167,19 @@ Ongoing webmail access is optional. If you enable it, the browser grants permiss
 | `scripting` | Capture message source and prefill SpamCop forms. |
 | `storage` | Manage session keys and preferences. |
 | `submit.spamhaus.org` | Check API access and submit reports. |
-| `api.spam.org` | Check the Spam.org key and submit selected complaints. |
-| `www.spamcop.net` and `members.spamcop.net` | Prefill SpamCop forms. |
+| `api.spam.org` | Optional access to check the Spam.org key and submit selected complaints. |
+| `www.spamcop.net` and `members.spamcop.net` | Optional access to prefill SpamCop forms on either site. |
 | `mail.google.com` | Optional Gmail capture access. |
 | `outlook.live.com`, `outlook.office.com`, and `outlook.office365.com` | Optional Outlook capture access (all three sites together). |
 | `*.mail.yahoo.com` | Optional access to Yahoo Mail and its subdomains, where **View raw message** can open. |
 
+## Reporting issues
+
+Report bugs or suggest improvements through [GitHub Issues](https://github.com/seanwo/SpamBeacon/issues). **Never include original emails, API keys, credentials, or screenshots containing personal information.**
+
 ## Contact
 
-For development and licensing questions, contact [developer@seanwolabs.com](mailto:developer@seanwolabs.com). You can encrypt your email using our [OpenPGP public key](docs/seanwolabs.asc).
+For development and licensing questions, contact [developer@seanwolabs.com](mailto:developer@seanwolabs.com). You can encrypt your email using our [public key](docs/seanwolabs.asc).
 
 **Fingerprint**
 

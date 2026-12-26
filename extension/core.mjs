@@ -51,8 +51,15 @@ function displayHeader(value, sender=false){
   return [short,mailbox.slice(0,220)].filter(Boolean).join(' ');
 }
 
-export class IncompleteSourceError extends Error {
-  constructor(){super('Complete original message source required.')}
+class ImportError extends Error {
+  constructor(message,summary){
+    super(message);
+    this.summary=summary;
+  }
+}
+
+export class IncompleteSourceError extends ImportError {
+  constructor(){super('Complete original message source required.','incomplete')}
 }
 
 // Keep the acceptance rules here. Chrome serializes script arguments as JSON,
@@ -72,7 +79,7 @@ export const capturePatterns=Object.fromEntries(
 
 export function inspect(raw){
   const bytes=new TextEncoder().encode(raw).length;
-  if(bytes>messageMaxBytes) throw Error(sizeLimitError);
+  if(bytes>messageMaxBytes) throw new ImportError(sizeLimitError,'too large');
   const separator=rules.separator.exec(raw);
   if(!rules.start.test(raw)||rules.forbidden.test(raw)||!separator||!rules.body.test(raw.slice(separator.index)))
     throw new IncompleteSourceError();
@@ -84,11 +91,11 @@ export function inspect(raw){
   return {raw,bytes,from,subject,attachment:/^content-disposition:\s*attachment/im.test(raw)};
 }
 export async function readFile(file){
-  if(!/\.eml$/i.test(file.name)) throw Error('Select an .eml file.');
-  if(file.size>messageMaxBytes)throw Error(sizeLimitError);
+  if(!/\.eml$/i.test(file.name)) throw new ImportError('Select an .eml file.','wrong format');
+  if(file.size>messageMaxBytes)throw new ImportError(sizeLimitError,'too large');
   let bytes;
   try{bytes=await file.arrayBuffer()}
-  catch{throw Error('Unable to read this file.')}
+  catch{throw new ImportError('Unable to read this file.','unreadable')}
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
-  catch{throw Error('Select a UTF-8 .eml file.')}
+  catch{throw new ImportError('Select a UTF-8 .eml file.','invalid UTF-8')}
 }

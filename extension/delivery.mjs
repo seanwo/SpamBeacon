@@ -3,7 +3,7 @@ import {eligible} from './queue.mjs';
 import {readKey} from './keys.mjs';
 
 // Validate all required credentials and access before any provider request.
-async function checkBatchAccess(destinations){
+async function checkBatchAccess(destinations,{onPrepare,onAuthorizationDenied}){
   // A completed prerequisite still needs valid credentials for dependent retries.
   const required=new Set();
   for(const service of destinations){
@@ -13,15 +13,27 @@ async function checkBatchAccess(destinations){
   const keys={};
   for(const service of required){
     const {slot,id,access}=service;
-    const {apiKey}=await readKey(id);
+    const {apiKey,denied}=await readKey(id);
+    if(denied)return {blocked:service,reason:'denied'};
     if(!apiKey)return {blocked:service,reason:'key'};
     if(access&&!await chrome.permissions.contains(access))return {blocked:service,reason:'access'};
     keys[slot]=apiKey;
   }
+  // Check prerequisites once, even when only a dependent retry remains.
+  for(const service of required){
+    onPrepare?.('Checking '+service.name+' API key…');
+    const result=await service.check(keys[service.slot]);
+    if(result.ok===true)continue;
+    if(result.authorizationDenied){
+      await onAuthorizationDenied?.(service);
+      return {blocked:service,reason:'denied',detail:result.detail};
+    }
+    return {blocked:service,reason:'unverified',label:result.label,detail:result.detail};
+  }
   return {keys};
 }
 
-function pauseService(delivery,service,{label,authorizationDenied},failedRow){
+async function pauseService(delivery,service,{label,detail,authorizationDenied,outcome},failedRow){
   const {work,started,paused}=delivery;
   // Scope the warning to the failed call and the remaining work it paused.
   const affected=new Set();
@@ -29,8 +41,11 @@ function pauseService(delivery,service,{label,authorizationDenied},failedRow){
   for(const item of work.slice(started)){
     if(item.steps.includes(service))affected.add(item.row);
   }
-  if(authorizationDenied)delivery.onAuthorizationDenied?.(service);
-  paused[service.slot]={label,affected};
+  if(authorizationDenied){
+    await delivery.onAuthorizationDenied?.(service);
+    if(failedRow)label='Check or replace your key in Settings.';
+  }
+  paused[service.slot]={label,detail,affected,authorizationDenied,uncertain:outcome==='uncertain'};
   delivery.work=work.filter(({row,steps},index)=>index<started||steps.some(step=>eligible(row,step,paused)));
 }
 
@@ -42,14 +57,14 @@ async function prepareSenders(delivery,destinations,keys,onPrepare){
     if(preparationLabel)onPrepare?.(preparationLabel);
     const prepared=await service.prepare(keys[slot]);
     if(prepared.send)senders[slot]=prepared.send;
-    else pauseService(delivery,service,prepared);
+    else await pauseService(delivery,service,prepared);
   }
   return senders;
 }
 
 async function submitOnce(service,send,raw){
   try{return await send(raw)}
-  catch{return {outcome:'uncertain',label:'Delivery uncertain. Check '+dashboards([service])+' before retrying.'}}
+  catch{return {outcome:'uncertain',label:'Uncertain. Check '+dashboards([service])+' first.'}}
 }
 
 async function deliverStep(row,service,send,onChange){
@@ -67,16 +82,21 @@ async function deliverStep(row,service,send,onChange){
   return result;
 }
 
-async function deliverRows(delivery,senders,{progress,onChange}){
+async function deliverRows(delivery,senders,{progress,onChange,onAccessLost}){
   if(delivery.work.length)progress?.(0,delivery.work.length);
   while(delivery.started<delivery.work.length){
     if(delivery.started)await new Promise(resolve=>setTimeout(resolve,1000));
     const {row,steps}=delivery.work[delivery.started++];
     for(const service of steps){
       if(!eligible(row,service,delivery.paused))continue;
+      if(service.optionalAccess&&!await chrome.permissions.contains(service.access).catch(()=>false)){
+        onAccessLost?.(service);
+        await pauseService(delivery,service,{label:'Site access lost. Run Check API.'},row);
+        continue;
+      }
       const result=await deliverStep(row,service,senders[service.slot],onChange);
       if(result.outcome!=='submitted'&&result.outcome!=='rejected'){
-        pauseService(delivery,service,result,row);
+        await pauseService(delivery,service,result,row);
       }
     }
     progress?.(delivery.started,delivery.work.length);
@@ -85,17 +105,17 @@ async function deliverRows(delivery,senders,{progress,onChange}){
 
 function deliveryIssues({paused,started},destinations){
   const issues=[];
-  for(const {slot,name} of destinations){
+  for(const {slot,name,dashboardTitle} of destinations){
     if(!paused[slot])continue;
-    const {label,affected}=paused[slot];
-    issues.push({slot,affected,text:name+' · '+label+(!started?' No email sent.':'')});
+    const {label}=paused[slot];
+    issues.push({slot,...paused[slot],dashboard:dashboardTitle,text:name+' · '+label+(!started?' No email sent.':'')});
   }
   return issues;
 }
 
 // Keep keys and prepared senders local to this confirmed batch.
 export async function sendBatch(batch,callbacks={}){
-  const access=await checkBatchAccess(batch.destinations);
+  const access=await checkBatchAccess(batch.destinations,callbacks);
   if(access.blocked)return access;
   callbacks.start?.();
   const delivery={work:batch.work,started:0,paused:{},onAuthorizationDenied:callbacks.onAuthorizationDenied};

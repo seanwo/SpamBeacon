@@ -1,6 +1,6 @@
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import {checkHaus,submitHaus} from '../extension/spamhaus.mjs';
+import {checkHausKey,lookupHausCategory,submitHaus} from '../extension/spamhaus.mjs';
 
 const raw='Received: from test.invalid\r\nFrom: Sender <sender@example.invalid>\r\nSubject: Example\r\n continued\r\n\r\nThis is a local "test".';
 
@@ -29,7 +29,7 @@ test('fresh Spamhaus success requires a nonblank string ID and an effective 200'
 test('Spamhaus distinguishes duplicates, message failures, service pauses and uncertain delivery',async()=>{
  for(const [status,outcome,label] of [
   [208,'submitted',/Already reported/],
-  [400,'paused',/Field unknown/],
+  [400,'paused',/Rejected/],
   [401,'paused',/Access denied/],
   [403,'paused',/Access denied/],
   [413,'rejected',/Too large/],
@@ -49,9 +49,44 @@ test('unexpected or missing responses are never marked as sent',async()=>{
  }
 });
 
-test('category lookup sends only the key to the documented endpoint',async t=>{
+test('Spamhaus verifies access with account counts and returns no account data',async t=>{
+ const fetch=t.mock.method(global,'fetch',async()=>Response.json({total:7,matched:3}));
+ assert.deepEqual(await checkHausKey('synthetic'),{ok:true});
+ assert.equal(fetch.mock.callCount(),1);
+ const [url,opts]=fetch.mock.calls[0].arguments;
+ assert.equal(url,'https://submit.spamhaus.org/portal/api/v1/submissions/count');
+ assert.equal(opts.method??'GET','GET');
+ assert.deepEqual(opts.headers,{Authorization:'Bearer synthetic'});
+ assert.equal(opts.body,undefined);
+ assert.equal(opts.credentials,'omit');
+ assert.equal(opts.redirect,'error');
+ assert.equal(opts.cache,'no-store');
+});
+
+test('Spamhaus rejects public categories, malformed counts, and conflicting account responses',async()=>{
+ for(const data of [null,{},[{type:'email',code:'spam'}],{total:1},{matched:0},{total:'1',matched:0},
+  {total:2,matched:null},{total:0,matched:1},{total:-1,matched:0},{total:5,matched:-1},
+  {total:1.5,matched:1},{total:1,matched:0.5},{total:1,matched:1,status:'200'}]){
+  global.fetch=async()=>Response.json(data);
+  assert.notEqual((await checkHausKey('synthetic')).ok,true);
+ }
+ global.fetch=async()=>new Response('private');
+ const result=await checkHausKey('synthetic');
+ assert.notEqual(result.ok,true);
+ assert.doesNotMatch(result.label,/private/);
+ for(const [http,status] of [[401,200],[403,200],[200,401],[200,403],[429,200],[200,429],[500,200],[202,200]]){
+  global.fetch=async()=>Response.json({total:0,matched:0,status,message:'private'},{status:http});
+  const check=await checkHausKey('synthetic');
+  assert.notEqual(check.ok,true);
+  assert.equal(!!check.authorizationDenied,[401,403].includes(http===200?status:http));
+  assert.doesNotMatch(check.label,/private/);
+  if(http===429||status===429)assert.match(check.label,/Rate limited/);
+ }
+});
+
+test('category lookup sends the Spamhaus key without cookies or email content',async t=>{
  const fetch=t.mock.method(global,'fetch',async()=>Response.json([{code:'spam',type:'email'},{code:'source-of-spam',type:'ip'}]));
- assert.equal((await checkHaus('test-only')).category,'spam');
+ assert.equal((await lookupHausCategory('fake')).category,'spam');
  assert.equal(fetch.mock.callCount(),1);
  const [url,opts]=fetch.mock.calls[0].arguments;
  assert.equal(url,'https://submit.spamhaus.org/portal/api/v1/lookup/threats-types');
@@ -59,17 +94,17 @@ test('category lookup sends only the key to the documented endpoint',async t=>{
  assert.equal(opts.credentials,'omit');
  assert.equal(opts.redirect,'error');
  assert.equal(opts.cache,'no-store');
- assert.deepEqual(opts.headers,{Authorization:'Bearer test-only'});
+ assert.deepEqual(opts.headers,{Authorization:'Bearer fake'});
  assert.equal(opts.body,undefined);
 });
 test('lookup failures never supply a category or expose private diagnostics',async()=>{
  for(const [fetch,label] of [
-  [async()=>new Response('<html>private</html>'),/Unexpected category response/],
-  [async()=>Response.json({message:'private'},{status:429}),/rate limited/],
-  [async()=>{throw Error('private')},/lookup failed/]
+  [async()=>new Response('<html>private</html>'),/Invalid category response/],
+  [async()=>Response.json({message:'private'},{status:429}),/Rate limited/],
+  [async()=>{throw Error('private')},/Check connection/]
  ]){
   global.fetch=fetch;
-  const result=await checkHaus('demo');
+  const result=await lookupHausCategory('fake');
   assert.equal(result.category,undefined);
   assert.match(result.label,label);
   assert.doesNotMatch(result.label,/private/);
@@ -77,14 +112,14 @@ test('lookup failures never supply a category or expose private diagnostics',asy
 });
 test('prefer email-specific category and accept documented wildcard',async()=>{
  global.fetch=async()=>Response.json([{code:'source-of-spam',type:'email'},{code:'spam',type:'*'}]);
- assert.equal((await checkHaus('demo')).category,'source-of-spam');
+ assert.equal((await lookupHausCategory('fake')).category,'source-of-spam');
  global.fetch=async()=>Response.json([{code:'source-of-spam',type:'*'}]);
- assert.equal((await checkHaus('demo')).category,'source-of-spam');
+ assert.equal((await lookupHausCategory('fake')).category,'source-of-spam');
 });
 test('no compatible category means no fallback POST',async()=>{
  for(const value of [[{type:'ip',code:'spam'}],[],{status:401},[{type:'email',code:'phishing'}]]){
   global.fetch=async()=>Response.json(value);
-  assert.equal((await checkHaus('demo')).category,undefined);
+  assert.equal((await lookupHausCategory('fake')).category,undefined);
  }
  let calls=0;
  global.fetch=async()=>{calls++;throw Error('Unexpected request')};
@@ -92,13 +127,13 @@ test('no compatible category means no fallback POST',async()=>{
  assert.equal(calls,0);
 });
 test('400 and 422 rejection hints never display source, token, or arbitrary response text',async()=>{
- for(const [message,pattern] of [['unable to parse email content',/Email source/],['invalid threat_type',/Threat category/],['missing reason',/Reason rejected/],['unknown',/Field unknown/]]){
+ for(const [message,pattern] of [['unable to parse email content',/Source rejected/],['invalid threat_type',/Category rejected/],['missing reason',/Reason rejected/],['unknown',/Rejected/]]){
   for(const status of [400,422]){
    let n=0;
    global.fetch=async()=>{n++;return Response.json({message:message+' private@mail.invalid SecretToken '+raw},{status})};
    const r=await submitHaus('SecretToken',raw,'spam');
-   assert.match(r.label,pattern);assert.match(r.label,new RegExp('HTTP '+status));
-   assert.doesNotMatch(r.label,/private|SecretToken|example.invalid/i);
+   assert.match(r.label,pattern);assert.match(r.detail,new RegExp('HTTP '+status));
+   assert.doesNotMatch(r.label+r.detail,/private|SecretToken|example.invalid/i);
    assert.equal(n,1);assert.equal(r.outcome,message==='unable to parse email content'?'rejected':'paused');
   }
  }
@@ -106,13 +141,14 @@ test('400 and 422 rejection hints never display source, token, or arbitrary resp
 test('JSON API status and HTTP status can differ',async()=>{
  global.fetch=async()=>Response.json({status:400,message:'unable to parse email content'});
  const r=await submitHaus('demo',raw,'spam');
- assert.match(r.label,/HTTP 200 .*API 400.*spam.*Email source rejected/);
+ assert.equal(r.detail,'HTTP 200 / API 400 · spam');
+ assert.match(r.label,/Source rejected/);
 });
 test('handles nested field locations and plain text server errors',async()=>{
  global.fetch=async()=>Response.json({detail:[{loc:['body','threat_type'],msg:'invalid'}]},{status:422});
- assert.match((await submitHaus('demo',raw,'spam')).label,/Threat category/);
+ assert.match((await submitHaus('demo',raw,'spam')).label,/Category rejected/);
  global.fetch=async()=>new Response('unable to parse email content',{status:400});
- assert.match((await submitHaus('demo',raw,'spam')).label,/Email source/);
+ assert.match((await submitHaus('demo',raw,'spam')).label,/Source rejected/);
 });
 
 test('an explicit malformed Spamhaus status cannot fall back to HTTP success',async t=>{
@@ -126,4 +162,16 @@ test('an explicit malformed Spamhaus status cannot fall back to HTTP success',as
  assert.equal((await submitHaus('fake',raw,'spam')).label,'Already reported');
  receipt={id:'receipt',status:200};
  assert.equal((await submitHaus('fake',raw,'spam')).label,'Submitted');
+});
+
+test('credential diagnostics block a saved key without treating ordinary HTTP 400 errors as denials',async()=>{
+ for(const [message,denied] of [['Invalid API key',true],['API key is invalid',true],
+   ['unauthorized',true],['invalid token',true],['API key rate limit exceeded',false],
+   ['unable to parse email content',false],['unknown',false]]){
+  global.fetch=async()=>Response.json({message},{status:400});
+  for(const result of [await submitHaus('fake',raw,'spam'),await checkHausKey('fake')]){
+   assert.equal(!!result.authorizationDenied,denied,message);
+   assert.notEqual(result.ok,true);
+  }
+ }
 });

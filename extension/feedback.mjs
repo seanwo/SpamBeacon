@@ -1,7 +1,7 @@
 import {IncompleteSourceError} from './core.mjs';
 import {queueSummary} from './queue.mjs';
 
-export const plural=(n,word)=>n+' '+word+(n===1?'':'s');
+export const plural=(n,word,multiple=word+'s')=>n+' '+(n===1?word:multiple);
 
 // Each timed message owns its close button and cancels its previous timeout.
 export function timedDismiss(button,returnFocus){
@@ -40,8 +40,38 @@ export function cardHighlight(card){
   return {show,clear};
 }
 
+// Keep expanded diagnostics open across redraws of the same result.
+export function detailToggle(button,body){
+  button.setAttribute('aria-controls',body.id);
+  function expand(open){
+    button.setAttribute('aria-expanded',String(open));
+    body.hidden=!open;
+  }
+  button.onclick=()=>expand(body.hidden);
+  return (text='')=>{
+    if(body.textContent===text&&button.hidden===!text)return;
+    body.textContent=text;
+    button.hidden=!text;
+    expand(false);
+  };
+}
+
+function deliveryMessage({issues,summary}){
+  if(!issues.length)return {text:summary};
+  if(issues.length===1)return issues[0];
+  const uncertain=issues.filter(issue=>issue.uncertain);
+  const target=uncertain.length===1?uncertain[0].dashboard:'both dashboards';
+  const action=uncertain.length?'Check '+target+' before retrying.':'Review details before retrying.';
+  return {
+    text:plural(issues.length,'issue')+' · '+action,
+    detail:issues.map(issue=>[issue.text,issue.detail].filter(Boolean).join(' ')).join('\n')
+  };
+}
+
 export function feedback($){
-  let delivery=null;
+  const noticeDetails=detailToggle($('noticeToggle'),$('noticeDetails'));
+  const warningDetails=detailToggle($('warningToggle'),$('warningDetails'));
+  let delivery=null,failedCheck;
   const dismiss=timedDismiss($('dismissNotice'),()=>{
     let target=$('capture').disabled?'pasteToggle':'capture';
     if(!$('pastePanel').hidden)target='paste';
@@ -49,14 +79,19 @@ export function feedback($){
     $(target).focus({preventScroll:true});
   });
   // The timed banner and the latest delivery result have independent lifetimes.
-  function warningText(){
-    if(!delivery)return '';
-    return delivery.issues.map(issue=>issue.text).join(' ')||delivery.summary;
+  function showWarning(){
+    const {text,detail}=delivery&&!delivery.inline?deliveryMessage(delivery):{text:''};
+    $('deliveryWarning').textContent=text;
+    warningDetails(detail);
   }
-  function notice(message,tone='',duration){
+  function notice(message,tone='',duration,detail){
     if(delivery)delivery.inline=false;
-    $('deliveryWarning').textContent=warningText();
-    displayNotice(message,tone,duration);
+    showWarning();
+    displayNotice(message,tone,duration,detail);
+  }
+  function checkFailed(service,label,detail){
+    notice(service.name+' · '+label+' No email sent.','error',0,detail);
+    failedCheck=service;
   }
   function reset(){
     delivery=null;
@@ -75,7 +110,9 @@ export function feedback($){
     displayNotice('','');
     ($('filePanel').hidden?$('fileToggle'):$('choose')).focus();
   };
-  function displayNotice(message,tone,duration){
+  function displayNotice(message,tone,duration,detail){
+    noticeDetails(detail);
+    failedCheck=undefined;
     $('dismissImport').hidden=true;
     const icon=tone==='ok'?'statusCheck':tone==='hint'||tone==='duplicate'?'information':'statusAlert';
     $('noticeIcon').setAttribute('href',message?'#'+icon:'#information');
@@ -98,19 +135,25 @@ export function feedback($){
     }
     const counts=[];
     if(added)counts.push(added+' added');
-    if(duplicate)counts.push(plural(duplicate,'duplicate')+' skipped');
-    if(errors.length)counts.push(errors.length+' invalid');
-    const summary=counts.join(' · ')+'.';
-    if(errors.length){
-      ingestionError([summary,...new Set(errors.map(e=>e.message))].join('\n'),0);
-      $('dismissImport').hidden=false;
-    }else notice(summary,added?'ok':'duplicate',feedbackDuration);
+    if(duplicate)counts.push(plural(duplicate,'duplicate'));
+    if(!errors.length)return notice(counts.join(' · '),added?'ok':'duplicate',feedbackDuration);
+    const reasons=new Map();
+    for(const error of errors)reasons.set(error.message,(reasons.get(error.message)||0)+1);
+    const reason=reasons.size===1?errors[0].summary:'invalid';
+    counts.push(errors.length+' '+(reason||'invalid'));
+    const detail=Array.from(reasons,([message,count])=>count+' · '+message).join('\n');
+    notice(counts.join(' · '),'error',0,detail);
+    $('dismissImport').hidden=false;
   }
   function finish(issues){
     delivery={issues,inline:true,summary:''};
-    $('deliveryWarning').textContent='';
+    showWarning();
   }
-  function update(batch){
+  function showsError(row,slot,label){
+    return delivery?.issues.some(issue=>issue.slot===slot&&issue.label===label&&issue.affected.has(row));
+  }
+  function update(batch,ready,blockedCheck){
+    if(failedCheck&&failedCheck!==blockedCheck)displayNotice('','');
     if(!delivery)return;
     // A deselected step no longer belongs to the pause, even if selected again later.
     for(const {slot,affected} of delivery.issues){
@@ -119,22 +162,25 @@ export function feedback($){
         if(!row.reports[slot]||row.reports[slot]==='submitted')affected.delete(row);
       }
     }
-    delivery.issues=delivery.issues.filter(issue=>issue.affected.size);
+    delivery.issues=delivery.issues.filter(issue=>issue.affected.size&&
+      (!issue.authorizationDenied||!ready(issue.slot)));
     const summary=queueSummary(batch);
     const unresolved=batch.summary.failed||batch.summary.paused;
     delivery.summary=unresolved?summary.text:'';
     if(!delivery.inline){
-      $('deliveryWarning').textContent=warningText();
+      showWarning();
       if(!unresolved&&!delivery.issues.length)delivery=null;
       return;
     }
-    if(delivery.issues.length)displayNotice(summary.text+'\n'+warningText(),'error');
-    else if(unresolved)displayNotice(summary.text,summary.tone);
+    if(delivery.issues.length){
+      const {text,detail}=deliveryMessage(delivery);
+      displayNotice(text,'error',0,detail);
+    }else if(unresolved)displayNotice(summary.text,summary.tone);
     else{
       // A refresh must not restart a successful banner or claim new arrivals were sent.
       delivery=null;
       displayNotice(summary.text,summary.tone,summary.tone==='ok'?detailDuration:0);
     }
   }
-  return {notice,reset,removed,ingestionHint,ingestionResult,ingestionError,finish,update};
+  return {notice,checkFailed,reset,removed,ingestionHint,ingestionResult,ingestionError,finish,showsError,update};
 }

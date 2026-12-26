@@ -92,7 +92,7 @@ function browser(){
     async get(id){return opened[id-1]},
     async update(id){focus.push(id)}
   };
-  const api={tabs,permissions:{async contains(access){accessChecks.push(access);return true}},
+  const api={tabs,permissions:{async contains(){return true},async request(access){accessChecks.push(access);return true}},
     windows:{async getLastFocused(){return {type:'normal',id:4}},async update(){}},
     scripting:{async executeScript({target,func,args}){
       assert.equal(func,reportingPage);
@@ -230,26 +230,43 @@ test('SpamCop isolates opening, probing and focus errors without refilling a pre
   assert.deepEqual(b.calls.map(call=>call.args),[undefined,[original,50000]]);
 });
 
-test('only reporting hosts are required and webmail is optional, restricted SpamCop access blocks opening until restored',async()=>{
+test('only Spamhaus is required and SpamCop requests both sites on explicit preparation',async()=>{
   const b=browser(),c=b.card();
   const manifest=JSON.parse(fs.readFileSync(new URL('../extension/manifest.json',import.meta.url)));
   assert.deepEqual(manifest.permissions,['activeTab','scripting','storage']);
-  assert.deepEqual(manifest.host_permissions,['https://submit.spamhaus.org/*','https://api.spam.org/*',
-    home+'*','https://members.spamcop.net/*']);
-  assert.deepEqual(manifest.optional_host_permissions,['https://mail.google.com/*','https://outlook.live.com/*',
+  assert.deepEqual(manifest.host_permissions,['https://submit.spamhaus.org/*']);
+  assert.deepEqual(manifest.optional_host_permissions,['https://api.spam.org/*',home+'*',
+    'https://members.spamcop.net/*','https://mail.google.com/*','https://outlook.live.com/*',
     'https://outlook.office.com/*','https://outlook.office365.com/*','https://*.mail.yahoo.com/*']);
   assert.equal(manifest.optional_permissions,undefined);
   assert.equal(b.accessChecks.length,0);
-  const contains=b.api.permissions.contains;
-  b.api.permissions.contains=async()=>false;
+  const request=b.api.permissions.request;
+  b.api.permissions.request=async()=>false;
   await c.open();
   assert.equal(c.view.label,'Retry SpamCop');
   assert.equal(b.opened.length,0);
-  b.api.permissions.contains=contains;
+  b.api.permissions.request=request;
   await c.open();
   assert.deepEqual(b.accessChecks,[{origins:[home+'*','https://members.spamcop.net/*']}]);
   assert.equal(c.view.message,'Form ready for review');
 });
+test('revocation before prefill blocks the write until explicit retry and View never requests access',async()=>{
+  const b=browser(),c=b.card();
+  b.api.permissions.contains=async()=>false;
+  await c.open();
+  assert.equal(c.view.label,'Retry SpamCop');
+  assert.equal(b.calls.length,1);
+  assert.equal(b.calls[0].args,undefined);
+  b.api.permissions.contains=async()=>true;
+  await c.open();
+  assert.equal(c.view.label,'View SpamCop');
+  assert.equal(b.opened.length,1);
+  assert.equal(b.accessChecks.length,2);
+  await c.open();
+  assert.equal(b.accessChecks.length,2);
+  assert.equal(b.calls.filter(call=>call.args).length,1);
+});
+
 test('two messages use separate tabs, double click and View never refill, close resets only its card',async()=>{
   const b=browser(),a=b.card('first'),c=b.card('second');
   await Promise.all([a.open(),a.open(),c.open()]);
@@ -297,7 +314,7 @@ test('occupied and unknown forms require explicit retry on the existing tab',asy
 });
 test('removing a card while site access is being checked prevents opening a tab',async()=>{
   const b=browser(),c=b.card(),access=Promise.withResolvers();
-  b.api.permissions.contains=()=>access.promise;
+  b.api.permissions.request=()=>access.promise;
   const opening=c.open();
   c.dispose();
   access.resolve(true);

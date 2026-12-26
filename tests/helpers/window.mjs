@@ -1,4 +1,5 @@
 import {setupStorage} from './storage-mock.mjs';
+import {webmailProviders} from '../../extension/webmail.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {beforeEach} from 'node:test';
@@ -69,7 +70,7 @@ async function launch(state=profile(),installed=manifest,hash=''){
     assert.equal(selector,'details');
     return providers;
   };
-  for(const id of ['privacy','confirmTitle','confirmSend']){
+  for(const id of ['privacy','orgDisclosure','sensitiveMail','confirmTitle','confirmSend']){
     els[id].textContent=html.match(new RegExp('id="'+id+'"[^>]*>([^<]+)'))[1];
   }
   global.document={createElementNS:(_,tag)=>Object.assign(new Element(),{tag}),getElementById:k=>els[k],createElement(tag){
@@ -90,14 +91,17 @@ async function launch(state=profile(),installed=manifest,hash=''){
   chrome.runtime.id='local-test';
   chrome.runtime.getManifest=()=>installed;
   chrome.runtime.onMessage.addListener=fn=>{ctx.listener=fn};
+  ctx.categoryLookups=0;
   ctx.orgPosts=[];
   ctx.orgChecks=[];
   ctx.orgAnswers=[];
   ctx.permissions=[];
   const grants=state.grants??=new Set();
+  const removalListeners=[];
+  ctx.onRemoved=(change={})=>Promise.all(removalListeners.map(listener=>listener(change)));
   chrome.permissions={
     onAdded:{addListener:fn=>{ctx.onAdded=fn}},
-    onRemoved:{addListener:fn=>{ctx.onRemoved=fn}},
+    onRemoved:{addListener:fn=>removalListeners.push(fn)},
     getAll:async()=>({origins:[...grants]}),
     remove:async access=>{
       for(const origin of access.origins)grants.delete(origin);
@@ -109,7 +113,8 @@ async function launch(state=profile(),installed=manifest,hash=''){
       for(const origin of access.origins)grants.add(origin);
       return true;
     },
-    contains:async access=>!access.origins.includes(ctx.deniedOrigin)
+    contains:async access=>access.origins.every(origin=>origin!==ctx.deniedOrigin&&
+      (manifest.host_permissions.includes(origin)||grants.has(origin)))
   };
   global.fetch=async(url,opts)=>{
     if(url==='https://api.spam.org/v1/report'){
@@ -119,10 +124,17 @@ async function launch(state=profile(),installed=manifest,hash=''){
       const status=ctx.orgAnswers.shift()||200;
       return Response.json({success:status===200,results:{duplicate:false,report_id:'mock',hash:'abc'}},{status});
     }
-    if(url.endsWith('/lookup/threats-types')){
+    if(url.endsWith('/submissions/count')){
       ctx.checks++;
       assert.equal(opts.body,undefined);
       if(ctx.denied)return Response.json({status:401},{status:401});
+      return Response.json({total:0,matched:0});
+    }
+    if(url.endsWith('/lookup/threats-types')){
+      ctx.categoryLookups++;
+      assert.match(opts.headers.Authorization,/^Bearer \S+$/);
+      assert.equal(opts.body,undefined);
+      if(ctx.lookupStatus)return Response.json({status:ctx.lookupStatus},{status:ctx.lookupStatus});
       return Response.json([{type:'email',code:'spam'}]);
     }
     const payload=JSON.parse(opts.body);
@@ -252,7 +264,7 @@ function browser(ctx,tab){
 }
 
 export function authorizedBrowser(ctx,tab){
-  for(const origin of manifest.optional_host_permissions)ctx.state.grants.add(origin);
+  for(const {origins} of webmailProviders)for(const origin of origins)ctx.state.grants.add(origin+'/*');
   return browser(ctx,tab);
 }
 

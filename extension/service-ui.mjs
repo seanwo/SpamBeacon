@@ -28,6 +28,9 @@ function settingsFields(parent,service){
   const label=add(header,'label',name+' API key');
   if(service!==primary)add(label,'span',' · Optional');
   field(header,'span','keyText','Not configured','keystate').setAttribute('role','status');
+  const checkStatus=field(header,'span','checkStatus','','keystate');
+  checkStatus.setAttribute('role','status');
+  checkStatus.hidden=true;
   const links=add(parent,'div','','row keylinks');
   link(links,account,'Create account ↗');
   link(links,keyUrl,'Get API key ↗');
@@ -43,7 +46,10 @@ function settingsFields(parent,service){
   field(actions,'button','forget','Forget Key','danger').hidden=true;
   const feedback=add(parent,'div','','keyFeedback');
   const messages=add(feedback,'div');
-  for(const key of ['keyInfo','lookup'])field(messages,'small',key).setAttribute('role','status');
+  field(messages,'small','keyInfo').setAttribute('role','status');
+  const detail=field(messages,'span','lookup');
+  detail.hidden=true;
+  checkStatus.setAttribute('aria-describedby',detail.id);
   const dismiss=field(feedback,'button','dismissKey','','dismiss');
   dismiss.hidden=true;
   dismiss.setAttribute('aria-label','Dismiss '+name+' confirmation');

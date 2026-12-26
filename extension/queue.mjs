@@ -88,11 +88,13 @@ export function findDuplicate(rows,raw,input){
 }
 
 // Acceptance locks the choice but still permits delivery of an eligible retry.
-export function optionalChoice(row,{requires,minimum=0},ready){
+export function optionalChoice(row,{slot,requires,minimum=0},ready){
   const tooSmall=row.bytes<minimum;
   const locked=row.reports[requires.slot]==='submitted';
   const enabled=ready&&!tooSmall;
-  return {tooSmall,locked,enabled,canChoose:enabled&&!locked};
+  // A selected complaint can still be withdrawn while its key needs attention.
+  const canChoose=!locked&&(enabled||!!row.reports[slot]);
+  return {tooSmall,locked,enabled,canChoose};
 }
 
 // Count messages once, even if several selected destinations have failed.
@@ -157,10 +159,10 @@ export function plan(rows,availability={},services=apiServices){
   return {work,counts,summary,calls,destinations,paused,retries};
 }
 
-export function submitButton(batch,primaryReady,sending){
+export function submitButton(batch,batchReady,sending){
   if(sending)return {label:'Submitting…',disabled:true};
-  if(batch.work.length&&primaryReady)return {label:'Submit Reports',disabled:false};
+  if(batch.work.length&&batchReady)return {label:'Submit Reports',disabled:false};
   if(!batch.work.length&&!batch.paused&&batch.counts.submitted)return {label:'All Reports Submitted',disabled:true};
-  if(!primaryReady||batch.paused)return {label:'Review Settings',disabled:false,settings:true};
+  if(!batchReady||batch.paused)return {label:'Review Settings',disabled:false,settings:true};
   return {label:'Submit Reports',disabled:true};
 }

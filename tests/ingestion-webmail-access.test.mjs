@@ -169,9 +169,9 @@ test('permission denial, errors, changed tab, or wrong provider never read a pag
     await els.accessButtons.children[0].click();
     assert.deepEqual(calls,[]);
     assert.equal(els.infoPanel.hidden,true);
-    const expected=mode==='deny'?'Access not granted. Use the toolbar icon for temporary access.':
+    const expected=mode==='deny'?'Access denied. Try the toolbar icon for temporary access.':
       mode==='error'?'Check site permissions in your browser and try again.':
-      'Open the original in the selected provider and retry Capture.';
+      'Open the original in that provider and retry Capture.';
     assert.equal(els.notice.textContent,expected);
     assert.doesNotMatch(els.notice.textContent,/sensitive/);
     assert.deepEqual(ctx.posts,[]);

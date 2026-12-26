@@ -41,7 +41,7 @@ export function webmailAccess($,ui,messages,resume){
       // Request directly within the checkbox or provider button gesture.
       granted=enable?await chrome.permissions.request(access):await chrome.permissions.remove(access);
       if(!granted){
-        if(provider)messages.ingestionHint('Access not granted. Use the toolbar icon for temporary access.');
+        if(provider)messages.ingestionHint('Access denied. Try the toolbar icon for temporary access.');
         else changeError='Access unchanged. Check your browser’s site permissions.';
       }
     }catch{

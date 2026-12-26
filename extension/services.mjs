@@ -1,5 +1,5 @@
 import {spamOrgMinBytes} from './limits.mjs';
-import {checkHaus,hausAccess,hausReason,submitHaus} from './spamhaus.mjs';
+import {checkHausKey,lookupHausCategory,hausAccess,hausReason,submitHaus} from './spamhaus.mjs';
 import {checkOrg,orgAccess,orgReason,submitOrg} from './spamorg.mjs';
 import {spamCopTab} from './spamcop.mjs';
 
@@ -13,13 +13,10 @@ export const primary={
   title:'Improve spam detection',
   description:'Help identify spam campaigns and improve email filtering worldwide.',
   access:hausAccess,reason:hausReason,
-  async check(key){
-    const result=await checkHaus(key);
-    return result.category?{ok:true,label:'Connected to '+primary.name}:{ok:false,...result};
-  },
+  check:checkHausKey,
   preparationLabel:'Checking Spamhaus categories…',
   async prepare(key){
-    const result=await checkHaus(key);
+    const result=await lookupHausCategory(key);
     return result.category?{send:raw=>submitHaus(key,raw,result.category)}:result;
   }
 };
@@ -32,7 +29,7 @@ export const complaint={
   title:'File abuse complaints',
   description:'File trackable complaints about email you never subscribed to.',
   caution:'Your email may be shared with the sender and the subject made public.',
-  check:checkOrg,access:orgAccess,minimum:spamOrgMinBytes,reason:orgReason,
+  check:checkOrg,access:orgAccess,optionalAccess:true,minimum:spamOrgMinBytes,reason:orgReason,
   prepare:key=>({send:raw=>submitOrg(key,raw)})
 };
 
@@ -40,6 +37,7 @@ export const services=[primary,complaint,{
   id:'spamcop',slot:'cop',name:'SpamCop',method:'manual',createTab:spamCopTab,
   title:'Report unsolicited bulk email',
   description:'Help notify network administrators and contribute to SpamCop’s blocking list.',
+  disclosure:'SpamCop can read the email as soon as its form is filled.',
   preparation:' copies the complete original email to SpamCop’s website for your review and submission.'
 }];
 export const apiServices=services.filter(service=>service.method==='api');
@@ -48,5 +46,5 @@ export const manualServices=services.filter(service=>service.method==='manual');
 export const dashboardLabel=service=>service.name+' '+service.dashboardTitle;
 
 export function dashboards(destinations){
-  return destinations.map(service=>(service===primary?'the ':'')+dashboardLabel(service)).join(' and ');
+  return destinations.length>1?'both dashboards':destinations[0].dashboardTitle;
 }

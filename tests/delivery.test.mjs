@@ -118,6 +118,8 @@ test('a single message stays at zero through both requests and finishes even on 
   };
   await ctx.send();
   assert.deepEqual(progress,[
+    [true,'','Checking Spamhaus API key…'],
+    [true,'','Checking Spam.org API key…'],
     [true,'','Checking Spamhaus categories…'],
     [false,0,'Submitting 1 of 1 message… 0% · Keep this window open.'],
     [false,0,'Submitting 1 of 1 message… 0% · Keep this window open.']
@@ -143,8 +145,9 @@ test('Spam.org is optional, default off, disabled and unchecked without a key or
   assert.equal(ctx.state.session.spamorgApiKey,undefined);
   await els.orgSave.click();
   assert.deepEqual(ctx.orgChecks,[{body:'',auth:'Bearer org-only'}]);
-  assert.equal(els.orgLookup.className,'ok');
-  assert.deepEqual(ctx.permissions,[]);
+  assert.equal(els.orgCheckStatus.textContent,'Check passed');
+  assert.equal(els.orgCheckStatus.className,'keystate saved');
+  assert.deepEqual(ctx.permissions,[{origins:['https://api.spam.org/*']}]);
   assert.equal(box.disabled,true);
   assert.equal(ctx.state.session.spamorgApiKey,'org-only');
   assert.equal(els.orgCheck.hidden,false);
@@ -183,6 +186,8 @@ test('mixed delivery uses each service key only at its own endpoint and cancella
   assert.deepEqual(destinations(),[[org,'Bearer org-only']]);
   await ctx.send();
   assert.deepEqual(destinations(),[
+    [org,'Bearer org-only'],
+    [haus+'submissions/count','Bearer demo'],
     [org,'Bearer org-only'],
     [haus+'lookup/threats-types','Bearer demo'],
     [haus+'submissions/add/email','Bearer demo'],
@@ -250,7 +255,7 @@ test('new arrivals during confirmation and sending stay out of that batch',async
   assert.equal(ctx.orgPosts.length,1);
 });
 
-test('one privacy disclosure and fixed reasons match the selected services',async()=>{
+test('privacy warning and fixed reasons follow the confirmed destinations',async()=>{
   const ctx=await ready(),{els}=ctx;
   const disclosure='Each report includes the complete original email. Spam.org may share it with the sender and make the subject public. Skip sensitive mail.';
   const reason='I received this unsolicited email and suspect it is spam.';
@@ -258,12 +263,23 @@ test('one privacy disclosure and fixed reasons match the selected services',asyn
   await ctx.send();
   assert.equal(ctx.lastReason,reason);
   assert.equal(els.reasons.textContent,'Spamhaus — '+reason);
+  assert.equal(els.warning.hidden,false);
+  assert.equal(els.orgWarning.hidden,true);
   assert.equal(els.warning.textContent,disclosure);
   await enableOrg(ctx);
   addOrg(ctx,'Both');
   await ctx.send();
   assert.equal(els.reasons.textContent,'Spamhaus — '+reason+'\nSpam.org — Not Subscribed');
   assert.equal(els.privacy.textContent,disclosure);
+  assert.equal(els.warning.hidden,true);
+  assert.equal(els.orgWarning.hidden,false);
+  assert.equal(els.orgDisclosure.tag,'strong');
+  assert.equal(els.orgDisclosure.textContent,'Spam.org may share the email with the sender and publish its subject.');
+  assert.equal(els.sensitiveMail.textContent,'Do not report messages containing personal, financial, confidential, or authentication information.');
+  ctx.add('Spamhaus only');
+  await ctx.send(false);
+  assert.equal(els.warning.hidden,false);
+  assert.equal(els.orgWarning.hidden,true);
   assert.equal(els.warning.textContent,disclosure);
 });
 
@@ -283,4 +299,20 @@ test('a previous confirmation cannot authorize a later batch when its dialog is 
   assert.equal(els.progressText.textContent,'');
   assert.equal(els.send.disabled,false);
   counts(els,2,1,1,0);
+});
+
+test('100 confirmed emails share one authenticated key check and one authenticated category lookup',async t=>{
+  skipBatchWait(t);
+  const ctx=await ready();
+  for(let i=0;i<100;i++)ctx.add('Synthetic '+i);
+  const requests=t.mock.method(global,'fetch');
+  await ctx.send();
+  const calls=requests.mock.calls.map(call=>call.arguments);
+  assert.equal(calls.length,102);
+  assert.ok(calls[0][0].endsWith('/submissions/count'));
+  assert.equal(calls[0][1].headers.Authorization,'Bearer demo');
+  assert.ok(calls[1][0].endsWith('/lookup/threats-types'));
+  assert.deepEqual(calls[1][1].headers,{Authorization:'Bearer demo'});
+  assert.ok(calls.slice(2).every(([url,opts])=>url.endsWith('/submissions/add/email')&&opts.headers.Authorization==='Bearer demo'));
+  counts(ctx.els,100,0,100,0);
 });

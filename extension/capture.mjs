@@ -30,7 +30,7 @@ export function captureControls($,ingest,messages,ui){
       const tab=await sourceTab(tabId);
       const target=tab?.url&&!tab.discarded&&webmailTarget(tab.url);
       if(retry&&(tab?.id!==retry.tabId||target?.id!==retry.provider)){
-        showHint('Open the original in the selected provider and retry Capture.');
+        showHint('Open the original in that provider and retry Capture.');
         return;
       }
       const usable=Number.isInteger(tab?.id)&&tab.id>=0&&!tab.discarded;

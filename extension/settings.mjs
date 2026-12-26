@@ -1,9 +1,9 @@
-import {readKey,saveKey,forgetKey,IncompleteKeyMove} from './keys.mjs';
+import {readKey,saveKey,forgetKey,setKeyDenied,IncompleteKeyMove} from './keys.mjs';
 import {symbol} from './views.mjs';
 import {timedDismiss} from './feedback.mjs';
 import {validToken} from './core.mjs';
 
-const moveError='Key storage may contain two copies. Select Forget Key and enter your key again.';
+const moveError='Possible duplicate keys. Select Forget Key, then re-enter it.';
 
 function bindTermsPreference(serviceId,{ok:termsCheckbox,termsInfo},run){
   const termsId=serviceId+'TermsAccepted';
@@ -30,37 +30,45 @@ function bindTermsPreference(serviceId,{ok:termsCheckbox,termsInfo},run){
   return loadTerms;
 }
 
-function keyFeedback({lookup,dismissKey},returnFocus){
+function keyFeedback({lookup,dismissKey,keyText,checkStatus,keyInfo},returnFocus){
+  let badgeTimer;
   const dismiss=timedDismiss(dismissKey,returnFocus);
-  function clearSuccessLater(field){
-    field.prepend(symbol('statusCheck'));
-    dismiss(3000,()=>{
-      field.textContent='';
-      field.className='';
-    });
+  function showBadge(text=''){
+    clearTimeout(badgeTimer);
+    keyText.hidden=!!text;
+    checkStatus.hidden=!text;
+    checkStatus.textContent=text;
+    checkStatus.className='keystate';
+    checkStatus.title='';
+    lookup.textContent='';
+  }
+  function showResult(text,detail=''){
+    showBadge(text);
+    checkStatus.className='keystate '+(detail?'invalid':'saved');
+    checkStatus.prepend(symbol(detail?'statusClose':'statusCheck'));
+    checkStatus.title=lookup.textContent=detail;
+    badgeTimer=setTimeout(showBadge,3000);
+  }
+  function showRemoval(){
+    keyInfo.textContent='API key removed.';
+    keyInfo.prepend(symbol('statusCheck'));
+    dismiss(3000,()=>{keyInfo.textContent=''});
   }
   function resetLookup(){
     dismiss();
-    lookup.className='';
-    lookup.textContent='';
+    showBadge();
   }
-  function showCheckResult(result){
-    const success=result.ok===true;
-    lookup.className=success?'ok':'error';
-    lookup.textContent=result.label;
-    if(!success)lookup.prepend(symbol('statusAlert'));
-  }
-  return {clearSuccessLater,resetLookup,showCheckResult,dismiss};
+  return {showResult,showRemoval,resetLookup,showBadge};
 }
 
 // Each controller owns only its service's settings. Keys are read on demand.
-export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
-  const {key:keyInput,remember,keyInfo,ok:termsCheckbox,lookup,save,check:recheck,forget,keyText}=fields;
+export function keyPanel({id:serviceId,access,optionalAccess,check:checkKey},fields,run){
+  const {key:keyInput,remember,keyInfo,ok:termsCheckbox,save,check:recheck,forget,keyText}=fields;
   let hasSavedKey=false,remembered=false,storageError=false,accessGranted=!access;
   // A service denial is independent of browser permissions and key storage.
-  let authorizationDenied=false;
+  let authorizationDenied=false,statusWriteFailed=false;
   const loadTerms=bindTermsPreference(serviceId,fields,run);
-  const {clearSuccessLater,resetLookup,showCheckResult,dismiss}=keyFeedback(fields,()=>{
+  const {showResult,showRemoval,resetLookup,showBadge}=keyFeedback(fields,()=>{
     (hasSavedKey?recheck:keyInput).focus({preventScroll:true});
   });
 
@@ -70,14 +78,19 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     keyInput.placeholder=hasSavedKey?'Paste a new API key to replace the current key':'Paste your API key';
     if(clearFeedback)resetLookup();
     if(!storageError){
-      if(hasSavedKey&&!accessGranted)showAccessHint();
+      if(statusWriteFailed)showStatusWarning();
+      else if(hasSavedKey&&!accessGranted)showAccessHint();
       else keyInfo.textContent='';
     }
   }
   function updateKeyStatus(){
     if(storageError)keyText.textContent='Storage error';
-    else if(authorizationDenied)keyText.textContent='Access denied. Check API or replace key.';
-    else if(!hasSavedKey)keyText.textContent='Not configured';
+    else if(authorizationDenied){
+      keyText.textContent='Key invalid';
+      keyText.prepend(symbol('statusClose'));
+      keyText.className='keystate invalid';
+      return;
+    }else if(!hasSavedKey)keyText.textContent='Not configured';
     else keyText.textContent=remembered?'Saved on this device':'Saved for this session';
     keyText.className='keystate'+(hasSavedKey&&!storageError&&!authorizationDenied?' saved':'');
   }
@@ -93,18 +106,39 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     remember.disabled=busy||storageError;
     keyInput.disabled=termsCheckbox.disabled=busy;
   }
-  // A confirmed batch can discover a missing key or revoked access. Reflect
-  // that loss in readiness without resetting a draft or its feedback timer.
+  function showStatusWarning(){
+    keyInfo.textContent='Could not save the key status. Recheck the key before reporting.';
+  }
+  async function saveDeniedState(denied){
+    try{
+      await setKeyDenied(serviceId,denied);
+      authorizationDenied=denied;
+      statusWriteFailed=false;
+      return true;
+    }catch{
+      statusWriteFailed=true;
+      showStatusWarning();
+      return false;
+    }
+  }
+  async function rejectKey(){
+    invalidate('denied');
+    await saveDeniedState(true);
+  }
   function invalidate(reason){
     if(reason==='key'){
       hasSavedKey=false;
       remembered=false;
       authorizationDenied=false;
     }
-    if(reason==='denied')authorizationDenied=true;
+    if(reason==='denied'){
+      showBadge();
+      authorizationDenied=true;
+    }
     if(reason==='access')accessGranted=false;
   }
-  function ready(){return hasSavedKey&&termsCheckbox.checked&&accessGranted&&!authorizationDenied&&!storageError}
+  function configured(){return hasSavedKey&&termsCheckbox.checked&&accessGranted&&!storageError}
+  function ready(){return configured()&&!authorizationDenied}
   function focus(){
     if(storageError)forget.focus();
     else if(!hasSavedKey)keyInput.focus();
@@ -112,7 +146,18 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     else recheck.focus();
   }
   function showAccessHint(){
-    keyInfo.textContent='Allow '+new URL(access.origins[0]).hostname+' in your browser’s extension settings, then try again.';
+    const host=new URL(access.origins[0]).hostname;
+    keyInfo.textContent=optionalAccess?'Access to '+host+' is needed. Try again and allow access.':
+      'Allow '+host+' in extension settings and retry.';
+  }
+  // Request directly from the button click, before reading a saved key.
+  async function requestAccess(){
+    const granted=await chrome.permissions.request(access).catch(()=>false);
+    if(!granted){
+      accessGranted=false;
+      showAccessHint();
+    }
+    return granted;
   }
   async function checkAccess(){
     accessGranted=await chrome.permissions.contains(access).catch(()=>false);
@@ -125,6 +170,7 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
       const saved=await readKey(serviceId);
       hasSavedKey=!!saved.apiKey;
       remembered=saved.remember;
+      authorizationDenied=!!saved.denied||(statusWriteFailed&&authorizationDenied);
       storageError=false;
     }catch(error){
       hasSavedKey=remembered=false;
@@ -157,7 +203,8 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     try{
       const current=await readKey(serviceId);
       if(!current.apiKey){await loadKey();return}
-      await saveKey(current.apiKey,remember.checked,serviceId);
+      await saveKey(current.apiKey,remember.checked,serviceId,authorizationDenied);
+      statusWriteFailed=false;
       remembered=remember.checked;
       keyInfo.textContent='';
     }catch(error){
@@ -170,25 +217,22 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     if(!token||storageError)return;
     resetLookup();
     if(!validToken(token)){
-      keyInfo.textContent='Paste only the API key, without spaces or the Bearer prefix.';
+      showResult('Check failed','Paste only the API key, without spaces or the Bearer prefix.');
       return;
     }
+    if(optionalAccess&&!await requestAccess())return;
     const result=await validateKey(token);
-    if(!result)return;
-    if(result.ok!==true){
-      keyInfo.textContent=hasSavedKey?'Your previous API key is unchanged.':'No API key was saved.';
-      return;
-    }
-    await storeVerifiedKey(token);
+    if(result?.ok===true)await storeVerifiedKey(token);
+    else if(result)showFailure(result,hasSavedKey?' Your previous API key is unchanged.':' No API key was saved.');
   }
   async function storeVerifiedKey(token){
     try{
       await saveKey(token,remember.checked,serviceId);
       hasSavedKey=true;
-      authorizationDenied=false;
+      authorizationDenied=statusWriteFailed=false;
       remembered=remember.checked;
       resetInput(false);
-      clearSuccessLater(lookup);
+      showResult('Check passed');
     }catch(error){
       await loadKey();
       showStorageFailure(error,'Could not save this key. Check the key status and try again.');
@@ -198,10 +242,9 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     try{
       await forgetKey(serviceId);
       invalidate('key');
-      storageError=false;
+      statusWriteFailed=storageError=false;
       resetInput();
-      keyInfo.textContent='API key removed.';
-      clearSuccessLater(keyInfo);
+      showRemoval();
     }catch{
       await loadKey();
       storageError=true;
@@ -209,30 +252,30 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
     }
   }
   async function validateKey(token){
-    dismiss();
     if(access&&!await checkAccess())return;
     keyInfo.textContent='';
-    lookup.className='';
-    lookup.textContent='Checking API…';
-    const result=await checkKey(token);
-    showCheckResult(result);
-    return result;
+    showBadge('Checking API…');
+    return checkKey(token);
+  }
+  function showFailure(result,extra=''){
+    showResult(result.connectionFailed?'Connection failed':'Check failed',result.label+(result.detail?' '+result.detail+'.':'')+extra);
   }
   async function checkSavedKey(){
     if(!hasSavedKey||storageError||keyInput.value.trim())return;
     resetLookup();
+    if(optionalAccess&&!await requestAccess())return;
     try{
       const {apiKey}=await readKey(serviceId);
       if(!apiKey){await loadKey();return}
       const result=await validateKey(apiKey);
-      if(result?.authorizationDenied)invalidate('denied');
-      if(result?.ok===true){
-        authorizationDenied=false;
-        clearSuccessLater(lookup);
-      }
+      if(!result)return;
+      if(result.authorizationDenied)return rejectKey();
+      if(result.ok!==true)return showFailure(result);
+      if(authorizationDenied&&!await saveDeniedState(false))return showBadge();
+      showResult('Check passed');
     }catch(error){
       if(error instanceof IncompleteKeyMove)return showStorageFailure(error);
-      showCheckResult({ok:false,label:'Unable to verify the API key. No email sent.'});
+      showResult('Check failed','Unable to verify the API key. No email sent.');
     }
   }
   keyInput.oninput=draftChanged;
@@ -240,5 +283,5 @@ export function keyPanel({id:serviceId,access,check:checkKey},fields,run){
   save.onclick=()=>run(saveDraft);
   forget.onclick=()=>run(removeKey);
   recheck.onclick=()=>run(checkSavedKey);
-  return {init,invalidate,ready,focus,resetInput,update,hasKey:()=>hasSavedKey};
+  return {init,invalidate,rejectKey,configured,ready,focus,resetInput,update,hasKey:()=>hasSavedKey};
 }

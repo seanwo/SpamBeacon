@@ -13,12 +13,12 @@ test('toolbar, window, and About use the same SpamBeacon identity',()=>{
   assert.equal(text(html.match(/<h2\b[^>]*id="aboutTitle"[^>]*>.*?<\/h2>/s)[0]),manifest.name);
 });
 
-test('paste shortcuts identify the same platforms in the box, queue, help, and README',()=>{
+test('the queue shows both shortcuts and the box, help, and README identify their platforms',()=>{
+  assert.match(html.split('id="empty"')[1].split('</div>')[0],/⌘V or Ctrl\+V/);
   const shortcuts='⌘V (macOS) or Ctrl+V (Windows/Linux)';
   const readme=readFileSync(new URL('../README.md',import.meta.url),'utf8');
   for(const text of [
     html.match(/id="paste"[^>]*placeholder="([^"]+)"/)[1],
-    html.split('id="empty"')[1].split('</div>')[0],
     html.split('id="pasteTip"')[1].split('</div>')[0],
     readme.split('### Paste source')[1].split('### Import')[0]
   ])assert.ok(text.replace(/<[^>]+>/g,'').includes(shortcuts),text);
@@ -162,7 +162,6 @@ test('SpamCop controls work without API key or terms and stay independent of Spa
   const listeners=new Set(), sources=[];
   const event={addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f)};
   const tab={id:12,windowId:2,status:'complete',url:'https://www.spamcop.net/'};
-  chrome.permissions={contains:async()=>true};
   chrome.windows={getLastFocused:async()=>({type:'normal',id:2}),update:async()=>{}};
   chrome.tabs={create:async()=>tab,update:async()=>{},get:async()=>tab,onRemoved:event,onUpdated:event};
   chrome.scripting={executeScript:async ({args})=>{
@@ -187,6 +186,13 @@ test('SpamCop controls work without API key or terms and stay independent of Spa
   const manual=find(card,el=>el.className==='manualRow');
   const info=find(manual,el=>el.className==='info');
   assert.deepEqual(manual.children,[button,info,status]);
+  const note=card.children[card.children.indexOf(manual)+1];
+  assert.equal(note.className,'manualDisclosure');
+  const eye=note.children[0];
+  assert.equal(eye.children[0].attributes.href,'#eye');
+  assert.equal(eye.attributes['aria-hidden'],'true');
+  assert.equal(note.textContent,'SpamCop can read the email as soon as its form is filled.');
+  assert.equal(button.attributes['aria-describedby'],note.id);
   assert.equal(status.textContent,'Optional');
   assert.equal(status.attributes['aria-label'],'SpamCop');
   assert.equal(info.attributes['aria-label'],'Why use SpamCop?');
@@ -435,6 +441,7 @@ test('first use waits for agreement before tab access, resumes capture once and 
   const {els,started}=await firstUse(state);
   assert.deepEqual(calls,[]);
   const notice=html.match(/<dialog id="firstUse".*?<\/dialog>/s)[0];
+  assert.match(notice,/Spamhaus treats submitted content as non-confidential and may share it with third parties\./);
   assert.match(notice,/SpamCop can read it immediately, before you submit/);
   assert.ok(notice.includes('href="https://seanwolabs.com/spambeacon/privacy"'));
   await els.agreePrivacy.click();
@@ -555,13 +562,13 @@ test('cancelling Clear all keeps the queue and reopening uses the current count'
   ctx.add('First');
   const first=els.list.children[0];
   els.clear.click();
-  assert.match(els.clearText.textContent,/Remove 1 message and/);
+  assert.match(els.clearText.textContent,/Clear 1 message and retries/);
   els.keep.click();
   assert.equal(els.clearDialog.open,false);
   assert.equal(els.list.children[0],first);
   ctx.add('Second');
   els.clear.click();
-  assert.match(els.clearText.textContent,/Remove 2 messages and/);
+  assert.match(els.clearText.textContent,/Clear 2 messages and retries/);
   els.clearConfirm.click();
   counts(els,0,0,0,0);
 });

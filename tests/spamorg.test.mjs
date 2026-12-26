@@ -91,10 +91,11 @@ test('unexpected receipts and errors do not mark success or echo server text',as
   const r=await submitOrg('demo',raw);
   assert.doesNotMatch(r.label,/private/);
   assert.equal(r.outcome,[400,413].includes(status)?'rejected':[401,403,429].includes(status)?'paused':'uncertain');
-  if(status===429)assert.equal(r.label,'Spam.org rate limit reached (429). Try again later.');
+  if(status===429)assert.equal(r.label,'Rate limited. Retry later.');
+  if(status!==200)assert.equal(r.detail,'HTTP '+status);
  }
  global.fetch=async()=>{throw Error('private')};
- assert.match((await submitOrg('demo',raw)).label,/uncertain/);
+ assert.match((await submitOrg('demo',raw)).label,/Uncertain/);
 });
 
 test('eight messages count once each and only outstanding destinations enter the snapshot',()=>{

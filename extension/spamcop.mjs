@@ -83,7 +83,7 @@ export function spamCopTab(raw, render, api=chrome){
     if(id!==tabId)return;
     if(change.status==='loading'){
       revision++;
-      if(phase==='filling')show('failed','Page changed. Check the form before retrying.');
+      if(phase==='filling')show('failed','Page changed. Check form before retrying.');
     }
     if(change.status!=='complete')return;
     if(!isReportingSite(tab.url)){reset();return}
@@ -108,6 +108,9 @@ export function spamCopTab(raw, render, api=chrome){
       if(checkRevision!==revision)return;
       let result=probe?.result;
       if(result==='ready' && probe.documentId && probe.frameId===0){
+        const granted=await api.permissions.contains(access);
+        if(checkRevision!==revision)return;
+        if(!granted){show('failed','Allow site access to prepare the form');return}
         // Disarm automatic checks before handing the original to this document.
         show('filling','Preparing form…');
         const [write]=await api.scripting.executeScript({
@@ -162,11 +165,7 @@ export function spamCopTab(raw, render, api=chrome){
     if(!disposed&&initialRevision===revision)await checkForm(current);
   }
 
-  async function openNewTab(openRevision){
-    show('opening','Opening…');
-    const granted=await api.permissions.contains(access);
-    if(disposed||openRevision!==revision)return;
-    if(!granted){show('failed','Check SpamCop site access in your browser');return}
+  async function openNewTab(){
     const tab=await createReportingTab();
     if(!disposed)await watchTab(tab);
   }
@@ -176,10 +175,17 @@ export function spamCopTab(raw, render, api=chrome){
     openingTab=true;
     const openRevision=revision;
     try{
-      if(tabId===undefined)await openNewTab(openRevision);
+      const retry=canRetry();
+      if(tabId===undefined||retry){
+        if(tabId===undefined)show('opening','Opening…');
+        const granted=await api.permissions.request(access).catch(()=>false);
+        if(disposed||openRevision!==revision)return;
+        if(!granted){show('failed','Allow site access to prepare the form');return}
+      }
+      if(tabId===undefined)await openNewTab();
       else{
         // A View click must stay focus-only even if navigation changes the phase.
-        const id=tabId,retry=canRetry();
+        const id=tabId;
         await focusExistingTab(id);
         if(retry)await retryForm(id,openRevision);
       }

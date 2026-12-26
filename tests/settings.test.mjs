@@ -12,12 +12,18 @@ test('key success notices expire independently and cannot erase a later error',a
   t.mock.timers.tick(1000);
   await enableOrg(ctx);
   t.mock.timers.tick(1999);
-  assert.match(els.lookup.textContent,/Connected/);
+  assert.equal(els.checkStatus.textContent,'Check passed');
+  assert.equal(els.keyText.hidden,true);
+  assert.equal(els.lookup.textContent,'');
   t.mock.timers.tick(1);
+  assert.equal(els.keyText.hidden,false);
+  assert.equal(els.checkStatus.hidden,true);
   assert.equal(els.lookup.textContent,'');
   assert.equal(els.dismissKey.hidden,true);
-  assert.match(els.orgLookup.textContent,/appears valid/);
+  assert.equal(els.orgCheckStatus.textContent,'Check passed');
   t.mock.timers.tick(1000);
+  assert.equal(els.orgKeyText.hidden,false);
+  assert.equal(els.orgCheckStatus.hidden,true);
   assert.equal(els.orgLookup.textContent,'');
   await els.check.click();
   ctx.denied=true;
@@ -29,32 +35,72 @@ test('key success notices expire independently and cannot erase a later error',a
   t.mock.timers.tick(1);
   assert.equal(els.orgKeyInfo.textContent,'');
   assert.equal(els.orgKeyText.textContent,'Not configured');
-  assert.match(els.lookup.textContent,/denied/);
+  assert.equal(els.keyText.textContent,'Key invalid');
 });
 
-test('dismiss key confirmations independently without changing settings or hiding errors',async()=>{
+test('both checks restore the storage badge automatically without a dismiss button',async t=>{
+  const ctx=await ready(),{els}=ctx;
+  els.keyToggle.click();
+  await enableOrg(ctx);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const fetch=global.fetch;
+  for(const [button,badge,storage,lookup,dismiss] of [
+    [els.check,els.checkStatus,els.keyText,els.lookup,els.dismissKey],
+    [els.orgCheck,els.orgCheckStatus,els.orgKeyText,els.orgLookup,els.orgDismissKey]
+  ]){
+    const started=Promise.withResolvers(),finish=Promise.withResolvers();
+    const request=t.mock.method(global,'fetch',async(...args)=>{
+      started.resolve();
+      await finish.promise;
+      return fetch(...args);
+    });
+    const pending=button.click();
+    await started.promise;
+    assert.equal(storage.hidden,true);
+    assert.equal(badge.hidden,false);
+    assert.equal(badge.textContent,'Checking API…');
+    assert.equal(dismiss.hidden,true);
+    assert.equal(lookup.textContent,'');
+    finish.resolve();
+    await pending;
+    request.mock.restore();
+    assert.equal(badge.textContent,'Check passed');
+    assert.equal(badge.children[0].children[0].attributes.href,'#statusCheck');
+    assert.equal(lookup.textContent,'');
+    assert.equal(dismiss.hidden,true);
+    assert.equal(dismiss.onclick,null);
+    t.mock.timers.tick(2999);
+    assert.equal(badge.hidden,false);
+    t.mock.timers.tick(1);
+    assert.equal(badge.hidden,true);
+    assert.equal(storage.hidden,false);
+    assert.equal(storage.textContent,'Saved for this session');
+  }
+});
+
+test('only key removal offers dismissal and leaves other errors visible',async()=>{
   const ctx=await launch(),{els}=ctx;
   els.keyToggle.click();
   await ctx.save();
   await enableOrg(ctx);
-  assert.equal(els.dismissKey.hidden,false);
-  const icon=()=>find(els.lookup,el=>el.tag==='use').attributes.href;
-  assert.equal(icon(),'#statusCheck');
-  els.dismissKey.click();
+  assert.equal(els.orgDismissKey.hidden,true);
+  const icon=field=>find(field,el=>el.tag==='use').attributes.href;
+  assert.equal(icon(els.checkStatus),'#statusCheck');
   assert.equal(els.lookup.textContent,'');
   assert.equal(els.dismissKey.hidden,true);
   assert.equal(els.keyText.textContent,'Saved for this session');
-  assert.match(els.orgLookup.textContent,/appears valid/);
+  assert.equal(els.orgCheckStatus.textContent,'Check passed');
   ctx.denied=true;
   await els.check.click();
   assert.equal(els.dismissKey.hidden,true);
-  assert.equal(icon(),'#statusAlert');
+  assert.equal(icon(els.keyText),'#statusClose');
+  assert.equal(els.checkStatus.hidden,true);
   await els.orgForget.click();
   assert.equal(els.orgDismissKey.hidden,false);
   els.orgDismissKey.click();
   assert.equal(els.orgKeyInfo.textContent,'');
   assert.equal(els.orgDismissKey.hidden,true);
-  assert.match(els.lookup.textContent,/denied/);
+  assert.equal(els.keyText.textContent,'Key invalid');
 });
 
 test('session, saved key, check and removal remain independent of terms and queue',async()=>{
@@ -84,8 +130,9 @@ test('session, saved key, check and removal remain independent of terms and queu
   assert.equal(n.settings.hidden,false);
   await n.check.click();
   assert.equal(next.checks,1);assert.equal(next.posts.length,0);
-  assert.equal(n.lookup.textContent,'Connected to Spamhaus');
-  assert.equal(n.lookup.className,'ok');
+  assert.equal(n.checkStatus.textContent,'Check passed');
+  assert.equal(n.checkStatus.className,'keystate saved');
+  assert.equal(n.lookup.textContent,'');
   await n.forget.click();
   assert.deepEqual(state.session,{});assert.equal(state.record,undefined);
   assert.deepEqual(state.local,{privacyNoticeV1:true,spamhausTermsAccepted:true});
@@ -198,7 +245,7 @@ test('malformed drafts for either service stay local and leave the active keys u
   els.keyToggle.click();
   await enableOrg(ctx);
   const requests=t.mock.method(global,'fetch');
-  for(const [input,save,info] of [[els.key,els.save,els.keyInfo],[els.orgKey,els.orgSave,els.orgKeyInfo]]){
+  for(const [input,save,info] of [[els.key,els.save,els.lookup],[els.orgKey,els.orgSave,els.orgLookup]]){
     input.value='Bearer invalid draft';
     input.oninput();
     await save.click();
@@ -216,6 +263,8 @@ test('a successful API check cannot mask a failed save or incomplete removal',as
   await ctx.save();
   assert.equal(ctx.checks,1);
   assert.match(els.keyInfo.textContent,/Could not save/);
+  assert.equal(els.checkStatus.hidden,true);
+  assert.equal(els.keyText.hidden,false);
   assert.equal(els.keyText.textContent,'Not configured');
   assert.equal(state.records.size,0);
   state.failWrite=false;
@@ -240,11 +289,43 @@ test('Check API reports a storage failure without sending credentials or display
   state.openError=Error('private details');
   await els.check.click();
   assert.equal(els.lookup.textContent,'Unable to verify the API key. No email sent.');
-  assert.equal(els.lookup.className,'error');
+  assert.equal(els.checkStatus.className,'keystate invalid');
   assert.equal(ctx.checks,1);
 });
 
-test('Save & Check Key requires a successful lookup before installing or replacing Spamhaus',async()=>{
+test('a public category list cannot authorize a replacement Spamhaus key',async()=>{
+  for(const remember of [false,true]){
+    const {els}=await launch();
+    els.keyToggle.click();
+    els.remember.checked=remember;
+    const calls=[];
+    global.fetch=async(url,opts)=>{
+      const auth=opts.headers.Authorization;
+      calls.push([url,auth]);
+      if(url.endsWith('/lookup/threats-types'))return Response.json([{type:'email',code:'spam'}]);
+      if(auth==='Bearer synthetic-original')return Response.json({total:0,matched:0});
+      return Response.json({status:401},{status:401});
+    };
+    for(const draft of ['synthetic-original','synthetic-wrong']){
+      els.key.value=draft;
+      els.key.oninput();
+      await els.save.click();
+    }
+    assert.equal(els.checkStatus.textContent,'Check failed');
+    assert.equal(els.lookup.hidden,true);
+    assert.match(els.lookup.textContent,/denied.*401/);
+    assert.match(els.lookup.textContent,/previous API key is unchanged/);
+    els.key.value='';
+    els.key.oninput();
+    await els.check.click();
+    assert.equal(els.checkStatus.textContent,'Check passed');
+    const count='https://submit.spamhaus.org/portal/api/v1/submissions/count';
+    assert.deepEqual(calls,[[count,'Bearer synthetic-original'],[count,'Bearer synthetic-wrong'],
+      [count,'Bearer synthetic-original']]);
+  }
+});
+
+test('Save & Check Key requires a successful account check before installing or replacing Spamhaus',async()=>{
   const ctx=await launch(),{els,state}=ctx;
   els.keyToggle.click();
   assert.equal(els.save.disabled,true);
@@ -268,7 +349,8 @@ test('Save & Check Key requires a successful lookup before installing or replaci
   ctx.denied=true;
   await els.save.click();
   assert.equal(state.session.apiKey,'demo');
-  assert.match(els.keyInfo.textContent,/unchanged/);
+  assert.match(els.lookup.textContent,/unchanged/);
+  assert.equal(els.keyInfo.textContent,'');
   els.done.click();els.keyToggle.click();
   assert.equal(els.key.value,'');
   assert.equal(els.lookup.textContent,'');
@@ -316,7 +398,7 @@ test('invalid and inconclusive Spam.org checks never block a Spamhaus-only repor
     const ctx=await ready(),{els,state}=ctx;
     ctx.orgCheckStatus=status;
     await enableOrg(ctx);
-    assert.equal(els.orgLookup.className,'error');
+    assert.equal(els.orgCheckStatus.className,'keystate invalid');
     assert.equal(state.session.spamorgApiKey,undefined);
     ctx.add('Spamhaus only');
     assert.equal(els.send.textContent,'Submit Reports');
@@ -335,11 +417,11 @@ test('failed Spam.org replacement preserves the saved key and Check API rechecks
   ctx.orgCheckStatus=503;
   await els.orgSave.click();
   assert.equal(state.session.spamorgApiKey,'org-only');
-  assert.equal(els.orgLookup.className,'error');
+  assert.equal(els.orgCheckStatus.className,'keystate invalid');
   els.done.click();els.keyToggle.click();
   ctx.orgCheckStatus=0;
   await els.orgCheck.click();
-  assert.match(els.orgLookup.textContent,/appears valid/);
+  assert.equal(els.orgCheckStatus.textContent,'Check passed');
   assert.deepEqual(ctx.orgChecks.map(c=>c.auth),['Bearer org-only','Bearer replacement','Bearer org-only']);
   assert.deepEqual(ctx.orgPosts,[]);
 });
@@ -391,7 +473,7 @@ test('typing a key and changing another message leave existing cards untouched',
   assert.equal(draws,0);
 });
 
-test('Settings accepts only explicit key validation success and displays the service label',async()=>{
+test('Settings uses a shared success badge only for explicit success and keeps service errors',async()=>{
   let result={category:'spam',ok:false,label:'Check failed'};
   const ctx=await launch(),{els,state}=ctx;
   const service={...primary,check:async()=>result};
@@ -403,26 +485,27 @@ test('Settings accepts only explicit key validation success and displays the ser
   els.keyToggle.click();
   await ctx.save();
   assert.equal(state.session.apiKey,undefined);
-  assert.equal(els.lookup.textContent,'Check failed');
+  assert.equal(els.checkStatus.textContent,'Check failed');
+  assert.equal(els.lookup.textContent,'Check failed No API key was saved.');
   result={ok:true,label:'Key verified'};
   await ctx.save();
   assert.equal(state.session.apiKey,'demo');
-  assert.equal(els.lookup.textContent,'Key verified');
+  assert.equal(els.checkStatus.textContent,'Check passed');
+  assert.equal(els.lookup.textContent,'');
   result={ok:'false',label:'Invalid response'};
   await els.check.click();
-  assert.equal(els.lookup.className,'error');
+  assert.equal(els.checkStatus.className,'keystate invalid');
   assert.equal(els.lookup.textContent,'Invalid response');
 });
 
-test('dismissing key feedback restores focus to the available key control',async()=>{
+test('dismissing key removal restores focus to the key input',async()=>{
   const {els}=await ready();
   els.keyToggle.click();
   await els.check.click();
-  els.dismissKey.focus();
-  els.dismissKey.click();
-  assert.equal(document.activeElement,els.check);
+  assert.equal(els.dismissKey.hidden,true);
   assert.equal(els.lookup.textContent,'');
   await els.forget.click();
+  assert.equal(els.dismissKey.hidden,false);
   els.dismissKey.focus();
   els.dismissKey.click();
   assert.equal(document.activeElement,els.key);
@@ -461,7 +544,9 @@ test('temporary check failures and denied replacement drafts preserve the saved 
   await els.orgSave.click();
   els.done.click();
   assert.equal(checkbox(card).checked,true);
+  ctx.orgCheckStatus=0;
   await ctx.send();
+  assert.equal(ctx.orgChecks.at(-1).auth,'Bearer org-only');
   assert.equal(ctx.orgPosts[0].auth,'Bearer org-only');
 });
 
@@ -584,4 +669,96 @@ test('Settings restores actual grants on denial and handles permission errors sa
   chrome.permissions.getAll=getAll;
   await ctx.onAdded();
   assert.match(els.accessStatus.textContent,/Could not change/);
+});
+
+test('a rejected session key stays blocked across reopen, storage moves, and failed drafts',async()=>{
+  const ctx=await ready();
+  ctx.denied=true;
+  await ctx.els.check.click();
+  const next=await launch(ctx.state),{els}=next;
+  els.send.click();
+  assert.equal(els.keyText.textContent,'Key invalid');
+  assert.equal(els.keyText.className,'keystate invalid');
+  els.remember.checked=true;
+  await els.remember.onchange();
+  assert.equal(next.state.record.denied,true);
+  next.denied=true;
+  els.key.value='synthetic-wrong';
+  els.key.oninput();
+  await els.save.click();
+  assert.equal(els.checkStatus.textContent,'Check failed');
+  assert.equal(els.keyInfo.textContent,'');
+  assert.equal(next.state.record.denied,true);
+  els.done.click();
+  assert.equal(els.send.textContent,'Review Settings');
+  els.send.click();
+  els.remember.checked=false;
+  await els.remember.onchange();
+  const moved=await launch(next.state);
+  assert.equal(moved.els.keyText.textContent,'Key invalid');
+  await moved.save();
+  assert.equal((await launch(next.state)).els.keyText.textContent,'Saved for this session');
+});
+
+test('connection failures are temporary badges and never invalidate a stored key',async t=>{
+  const ctx=await ready(),{els}=ctx;
+  t.mock.timers.enable({apis:['setTimeout']});
+  els.keyToggle.click();
+  await enableOrg(ctx);
+  t.mock.method(global,'fetch',async()=>{throw Error('private')});
+  for(const [button,badge,storage,detail] of [
+    [els.check,els.checkStatus,els.keyText,els.lookup],
+    [els.orgCheck,els.orgCheckStatus,els.orgKeyText,els.orgLookup]
+  ]){
+    await button.click();
+    assert.equal(badge.textContent,'Connection failed');
+    assert.equal(badge.className,'keystate invalid');
+    assert.doesNotMatch(badge.title,/private/);
+    assert.equal(detail.hidden,true);
+    assert.equal(badge.attributes['aria-describedby'],detail.id);
+    t.mock.timers.tick(3000);
+    assert.equal(badge.hidden,true);
+    assert.equal(storage.hidden,false);
+    assert.equal(storage.textContent,'Saved for this session');
+  }
+  els.done.click();
+  addOrg(ctx,'Still enabled');
+  assert.equal(els.send.textContent,'Submit Reports');
+});
+
+test('an invalid Spam.org key is isolated, stays rejected on temporary failures, and can be forgotten',async()=>{
+  const ctx=await ready();
+  await enableOrg(ctx);
+  ctx.orgCheckStatus=403;
+  await ctx.els.orgCheck.click();
+  const next=await launch(ctx.state),{els}=next;
+  assert.equal(els.orgKeyText.textContent,'Key invalid');
+  assert.equal(els.keyText.textContent,'Saved for this session');
+  next.orgCheckStatus=429;
+  await els.orgCheck.click();
+  els.keyToggle.click();
+  assert.equal(els.orgKeyText.textContent,'Key invalid');
+  await els.orgForget.click();
+  assert.equal((await launch(ctx.state)).els.orgKeyText.textContent,'Not configured');
+});
+
+test('failure to persist rejection blocks this window and warns without exposing storage errors',async()=>{
+  const ctx=await ready(),{els,state}=ctx;
+  els.keyToggle.click();
+  els.remember.checked=true;
+  await els.remember.onchange();
+  state.failWrite=true;
+  ctx.denied=true;
+  await els.check.click();
+  assert.match(els.keyInfo.textContent,/Could not save the key status/);
+  els.done.click();
+  assert.equal(els.send.textContent,'Review Settings');
+  els.send.click();
+  ctx.denied=false;
+  await els.check.click();
+  assert.equal(els.keyText.textContent,'Key invalid');
+  assert.equal(els.checkStatus.hidden,true);
+  state.failWrite=false;
+  await els.check.click();
+  assert.equal(els.checkStatus.textContent,'Check passed');
 });

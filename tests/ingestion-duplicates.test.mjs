@@ -63,7 +63,7 @@ test('recapture across formats preserves the original and retries only Spam.org'
   assert.equal(checkbox(card).checked,true);
   await ctx.send();
   assert.deepEqual(ctx.posts,[original('Retry')]);
-  assert.match(els.confirmText.textContent,/check Spam.org My Complaints first/);
+  assert.match(els.retryWarning.textContent,/Check My Complaints before retrying/);
   assert.deepEqual(ctx.orgPosts.map(p=>p.body),[original('Retry'),original('Retry')]);
 });
 

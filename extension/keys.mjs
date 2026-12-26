@@ -35,36 +35,52 @@ export class IncompleteKeyMove extends Error {
 async function stored(service){
  const id=sessionId(service);
  const [session,saved]=await Promise.all([chrome.storage.session.get(id),record(service,'read')]);
- const apiKey=session[id];
+ const entry=session[id];
  if(saved?.pending)throw new IncompleteKeyMove();
- if(apiKey&&saved){
+ if(entry&&saved){
   // Quarantine conflicting copies left by older versions before session expiry.
   await record(service,'write',{...saved,pending:true});
   throw new IncompleteKeyMove();
  }
- return {id,apiKey,saved};
+ return {id,entry,saved};
+}
+
+// Keep the rejection with its credential. Existing session strings remain valid.
+function sessionValue(apiKey,denied){
+ return denied?{apiKey,denied:true}:apiKey;
+}
+
+export async function setKeyDenied(service,denied){
+ const {id,entry,saved}=await stored(service);
+ if(saved){
+  await record(service,'write',{...saved,denied});
+ }else if(entry){
+  await chrome.storage.session.set({[id]:sessionValue(entry.apiKey??entry,denied)});
+ }else throw Error('Missing key');
 }
 
 export async function readKey(service='spamhaus'){
- const {apiKey,saved}=await stored(service);
- if(apiKey)return {apiKey,remember:false};
+ const {entry,saved}=await stored(service);
+ const status=(entry??saved)?.denied===true?{denied:true}:{};
+ if(entry)return {apiKey:entry.apiKey??entry,remember:false,...status};
  if(!saved)return {remember:false};
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:saved.iv},saved.key,saved.data);
- return {apiKey:new TextDecoder().decode(plain),remember:true};
+ return {apiKey:new TextDecoder().decode(plain),remember:true,...status};
 }
 
-export async function saveKey(apiKey,remember,service='spamhaus'){
+export async function saveKey(apiKey,remember,service='spamhaus',denied=false){
  if(!apiKey)throw Error('Missing key');
  const session=chrome.storage.session;
- const {id,apiKey:previous,saved}=await stored(service);
+ const {id,entry:previous,saved}=await stored(service);
  let encrypted;
  if(remember){
   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(apiKey));
   encrypted={key,iv,data};
+  if(denied)encrypted.denied=true;
   if(!previous)return record(service,'write',encrypted);
- }else if(!saved)return session.set({[id]:apiKey});
+ }else if(!saved)return session.set({[id]:sessionValue(apiKey,denied)});
 
  // Mark the encrypted copy before crossing stores. An interrupted move
  // stays blocked even if the browser drops the session before the next read.
@@ -72,7 +88,7 @@ export async function saveKey(apiKey,remember,service='spamhaus'){
  let changed=false;
  try{
   if(remember)await session.remove(id);
-  else await session.set({[id]:apiKey});
+  else await session.set({[id]:sessionValue(apiKey,denied)});
   changed=true;
   if(remember)await record(service,'write',encrypted);
   else await record(service,'delete');

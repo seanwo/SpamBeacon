@@ -63,12 +63,12 @@ test('an interrupted batch keeps its dashboard warning through later ingestion f
   });
   await ctx.send();
   assert.equal(ctx.posts.length,1);
-  assert.match(els.notice.textContent,/Interrupted.*Spamhaus Dashboard/);
+  assert.match(els.notice.textContent,/Interrupted.*Dashboard/);
   ctx.add('Three');
   assert.equal(els.notice.textContent,'Message added.');
-  assert.match(els.deliveryWarning.textContent,/Interrupted.*Spamhaus Dashboard/);
+  assert.match(els.deliveryWarning.textContent,/Interrupted.*Dashboard/);
   removeButton(els.list.children[0]).click();
-  assert.match(els.deliveryWarning.textContent,/Interrupted.*Spamhaus Dashboard/);
+  assert.match(els.deliveryWarning.textContent,/Interrupted.*Dashboard/);
   els.clear.click();
   els.clearConfirm.click();
   assert.equal(els.deliveryWarning.textContent,'');
@@ -84,7 +84,7 @@ test('an uncertain report keeps its warning across unrelated removal, cancellati
   assert.match(els.notice.textContent,/Unconfirmed/);
   ctx.add('Unrelated');
   removeButton(els.list.children[0]).click();
-  assert.match(els.deliveryWarning.textContent,/Unconfirmed.*Spamhaus Dashboard/);
+  assert.match(els.deliveryWarning.textContent,/Unconfirmed.*Dashboard/);
   ctx.paste('incomplete');
   t.mock.timers.tick(30000);
   assert.equal(els.notice.textContent,'');
@@ -111,7 +111,9 @@ test('removing a completed card keeps the remaining rate limit and updates the c
   ctx.answers.push(429);
   await ctx.send();
   removeButton(completed).click();
-  assert.match(els.notice.textContent,/^1 failed\nSpamhaus · Rate limited/);
+  counts(els,1,0,0,1);
+  assert.equal(els.notice.textContent,'Spamhaus · Rate limited. Retry later.');
+  assert.equal(els.noticeDetails.textContent,'HTTP 429');
   await ctx.send();
   assert.equal(els.notice.textContent,'All reports submitted.');
   assert.equal(els.deliveryWarning.textContent,'');
@@ -127,12 +129,15 @@ test('each service warning follows only its affected cards',async t=>{
   ctx.answers.push(200,429);
   ctx.orgAnswers.push(500);
   await ctx.send();
-  assert.match(els.notice.textContent,/Spamhaus · Rate limited/);
-  assert.match(els.notice.textContent,/Spam.org · Delivery uncertain/);
+  assert.equal(els.notice.textContent,'2 issues · Check My Complaints before retrying.');
+  els.noticeToggle.click();
+  assert.equal(els.noticeDetails.hidden,false);
+  assert.match(els.noticeDetails.textContent,/Spamhaus · Rate limited.*HTTP 429/);
+  assert.match(els.noticeDetails.textContent,/Spam.org · Uncertain/);
   ctx.add('Unrelated');
   removeButton(primary).click();
   assert.doesNotMatch(els.deliveryWarning.textContent,/Rate limited/);
-  assert.match(els.deliveryWarning.textContent,/Spam.org · Delivery uncertain/);
+  assert.match(els.deliveryWarning.textContent,/Spam.org · Uncertain/);
   removeButton(both).click();
   assert.equal(els.deliveryWarning.textContent,'');
   assert.equal(ctx.posts.length,2);
@@ -168,7 +173,7 @@ test('the in-flight service drives the waiting hint and both sending badges',asy
   const card=addOrg(ctx,'Both');
   const respond=global.fetch,observed=[];
   global.fetch=async(url,opts)=>{
-    if(opts.method==='POST'){
+    if(opts.method==='POST'&&opts.body){
       const {outcome}=orgControls(card);
       assert.equal(outcome.hidden,false);
       observed.push([badge(card),outcome.textContent]);
@@ -271,7 +276,9 @@ test('deselecting the last paused operation clears only its service warning',asy
     if(!inline)ctx.add('Unrelated');
     removeButton(attempted).click();
     const warning=inline?els.notice:els.deliveryWarning;
-    assert.match(warning.textContent,/Spam.org · Delivery uncertain/);
+    assert.match(warning.textContent,/2 issues · Check My Complaints before retrying/);
+    const details=inline?els.noticeDetails:els.warningDetails;
+    assert.match(details.textContent,/Spam.org · Uncertain/);
     const choice=checkbox(waiting);
     choice.checked=false;
     choice.onchange();
@@ -302,4 +309,56 @@ test('a rejected primary message cannot retain a deselected secondary warning',a
   await ctx.send(false);
   assert.equal(els.orgLine.hidden,true);
   assert.equal(ctx.orgPosts.length,1);
+});
+
+test('card diagnostics stay local, toggle accessibly, and clear on successful retry',async()=>{
+  const ctx=await ready(),{els}=ctx;
+  ctx.add('Private subject');
+  ctx.answers.push(400);
+  await ctx.send();
+  const card=els.list.children[0];
+  const button=find(card,el=>el.attributes['aria-label']==='Spamhaus error details');
+  const details=find(card,el=>el.id===button.attributes['aria-controls']);
+  assert.equal(button.hidden,false);
+  assert.equal(button.attributes['aria-expanded'],'false');
+  assert.equal(details.hidden,true);
+  button.click();
+  assert.equal(button.attributes['aria-expanded'],'true');
+  assert.equal(details.hidden,false);
+  assert.equal(details.textContent,'HTTP 400 · spam');
+  await ctx.send(false);
+  assert.equal(details.hidden,false);
+  button.click();
+  assert.equal(details.hidden,true);
+  await ctx.send();
+  assert.equal(button.hidden,true);
+  assert.equal(details.textContent,'');
+});
+
+test('uncertainty on both services keeps the dashboard warning visible above expandable diagnostics',async t=>{
+  skipBatchWait(t);
+  const ctx=await ready(),{els}=ctx;
+  await enableOrg(ctx);
+  ctx.add('Primary');
+  addOrg(ctx,'Both');
+  ctx.answers.push(200,500);
+  ctx.orgAnswers.push(503);
+  await ctx.send();
+  const summary='2 issues · Check both dashboards before retrying.';
+  assert.equal(els.notice.textContent,summary);
+  assert.equal(els.noticeDetails.hidden,true);
+  els.noticeToggle.click();
+  assert.match(els.noticeDetails.textContent,/Spamhaus .*HTTP 500\nSpam.org .*HTTP 503/);
+  ctx.add('Another');
+  assert.equal(els.noticeToggle.hidden,true);
+  assert.equal(els.noticeDetails.hidden,true);
+  assert.equal(els.deliveryWarning.textContent,summary);
+  assert.equal(els.warningDetails.hidden,true);
+  els.warningToggle.click();
+  assert.equal(els.warningDetails.hidden,false);
+  assert.match(els.warningDetails.textContent,/HTTP 500\nSpam.org .*HTTP 503/);
+  els.clear.click();
+  els.clearConfirm.click();
+  assert.equal(els.warningToggle.hidden,true);
+  assert.equal(els.warningDetails.textContent,'');
 });

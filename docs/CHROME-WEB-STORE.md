@@ -69,10 +69,12 @@ SpamBeacon uses chrome.storage.session for API keys during the browser session a
 #### Host permissions
 
 ```text
-Required reporting hosts
-https://submit.spamhaus.org/* — Check the API key, look up categories, and send confirmed reports.
-https://api.spam.org/* — Check the API key with an empty request and send selected, confirmed complaints.
-https://www.spamcop.net/* and https://members.spamcop.net/* — On Prepare SpamCop, verify sign-in and fill an empty reporting form on either site with the original email. The user submits it manually.
+Required reporting host
+https://submit.spamhaus.org/* — Verify the API key using account submission counts, retrieve reporting categories with the same key, and send confirmed reports.
+
+Optional reporting hosts
+https://api.spam.org/* — Request access on Save & Check Key or Check API for Spam.org. Check the key with an empty request in Settings and once per confirmed batch that includes Spam.org. Send only selected, confirmed complaints.
+https://www.spamcop.net/* and https://members.spamcop.net/* — Request both sites on Prepare SpamCop or Retry SpamCop. Verify sign-in and fill an empty reporting form on either site with the original email. The user submits it manually.
 
 Optional webmail hosts
 Optional webmail access lets Capture read the original message from the active source tab on request. Users grant access per provider in Capture or Settings and can revoke it in Settings.
