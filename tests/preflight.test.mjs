@@ -27,6 +27,21 @@ test('each API check and submission uses a fresh 30-second timeout and treats ex
   signals.forEach((signal,i)=>assert.equal(signal,timeout.mock.calls[i].result));
 });
 
+test('both APIs validate the original without decoding display headers',async t=>{
+  const raw='From: sender@example.invalid\r\nDate: 1 Jan 2026\r\nSubject: =?UTF-8?B?SGVsbG8=?=\r\n\r\nSynthetic message for delivery.';
+  const decode=t.mock.method(global,'atob');
+  const fetch=t.mock.method(global,'fetch',async()=>Response.json({id:'receipt',success:true,results:{duplicate:true,hash:'abc'}}));
+  const incomplete=raw.split('\r\n\r\n')[0];
+  await assert.rejects(submitHaus('fake',incomplete,'spam'),/Complete original/);
+  await assert.rejects(submitOrg('fake',incomplete),/Complete original/);
+  assert.equal(fetch.mock.callCount(),0);
+  assert.equal((await submitHaus('fake',raw,'source-of-spam')).outcome,'submitted');
+  assert.equal((await submitOrg('fake',raw)).outcome,'submitted');
+  assert.equal(decode.mock.callCount(),0);
+  assert.equal(createRow(raw,'paste').subject,'Hello');
+  assert.equal(decode.mock.callCount(),1);
+});
+
 function setupDelivery(){
   const state=setupStorage();
   chrome.permissions={contains:async access=>access===primary.access||access===complaint.access};

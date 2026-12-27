@@ -1,5 +1,6 @@
-import {inspect,requestTimeout} from './core.mjs';
+import {validateSource,requestTimeout} from './core.mjs';
 
+const supportedCategories=['spam','source-of-spam'];
 const api='https://submit.spamhaus.org/portal/api/v1/';
 export const hausAccess={origins:[new URL(api).origin+'/*']};
 export const hausReason='I received this unsolicited email and suspect it is spam.';
@@ -54,7 +55,7 @@ export async function lookupHausCategory(key){
   const {data}=result;
   if(!Array.isArray(data))return {label:'Invalid category response.'};
   for(const scope of ['email','*']){
-    for(const category of ['spam','source-of-spam']){
+    for(const category of supportedCategories){
       if(data.some(threat=>threat?.type===scope&&threat.code===category)){
         return {category};
       }
@@ -94,8 +95,8 @@ function rejection(data, status, code, category){
 }
 
 export async function submitHaus(key,raw,category){
-  if(!['spam','source-of-spam'].includes(category))throw Error('Check the email category before sending.');
-  inspect(raw);
+  if(!supportedCategories.includes(category))throw Error('Check the email category before sending.');
+  validateSource(raw);
   const payload={threat_type:category,reason:hausReason,source:{object:raw}};
   let response,data;
   try{

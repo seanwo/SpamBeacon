@@ -310,6 +310,35 @@ test('one empty Spam.org check protects a mixed batch and each confirmed retry',
   assertOrgOutcome(first,'Submitted');
 });
 
+for(const status of [401,503]){
+  test('Spam.org selection survives HTTP '+status+' followed by a denied recheck and recovery',async()=>{
+    const ctx=await ready(),{els}=ctx;
+    await enableOrg(ctx);
+    const card=addOrg(ctx,'Recovery');
+    ctx.orgCheckStatus=status;
+    await ctx.send();
+    els.send.click();
+    ctx.orgCheckStatus=401;
+    await els.orgCheck.click();
+    els.done.click();
+    assert.equal(checkbox(card).checked,true);
+    assert.equal(els.send.textContent,'Review Settings');
+    els.send.click();
+    ctx.orgCheckStatus=0;
+    await els.orgCheck.click();
+    els.done.click();
+    assert.equal(checkbox(card).checked,true);
+    await ctx.send(false);
+    assert.equal(els.orgTotal.textContent,'1');
+    assert.equal(els.orgWarning.hidden,false);
+    assert.deepEqual(ctx.posts,[]);
+    assert.deepEqual(ctx.orgPosts,[]);
+    await ctx.send();
+    assert.equal(ctx.posts.length,1);
+    assert.equal(ctx.orgPosts.length,1);
+  });
+}
+
 test('inconclusive Spam.org checks leave reports retryable and the saved key intact',async()=>{
   for(const status of [400,429,503]){
     const ctx=await ready(),{els}=ctx;

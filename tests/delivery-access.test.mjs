@@ -224,6 +224,90 @@ test('preflight leaves a draft and its validation error alone while using the sa
   assert.equal(els.keyInfo.textContent,'');
 });
 
+async function recoverPrimaryWithDeniedComplaint(ctx,denyComplaintFirst){
+  const {els}=ctx;
+  const card=addOrg(ctx,'Recover both keys');
+  ctx.denied=true;
+  await ctx.send();
+  els.send.click();
+  ctx.denied=false;
+  ctx.orgCheckStatus=401;
+  if(denyComplaintFirst)await els.orgCheck.click();
+  await els.check.click();
+  if(!denyComplaintFirst)await els.orgCheck.click();
+  els.done.click();
+  assert.equal(checkbox(card).checked,true);
+  return checkbox(card);
+}
+
+for(const order of ['before','after']){
+  test('cancellation preserves a complaint denied '+order+' Spamhaus recovery',async()=>{
+    const ctx=await ready(),{els}=ctx;
+    await enableOrg(ctx);
+    const choice=await recoverPrimaryWithDeniedComplaint(ctx,order==='before');
+    await ctx.send(false);
+    assert.equal(els.orgTotal.textContent,'0');
+    assert.match(els.dependencies.textContent,/Spam.org paused/);
+    assert.equal(choice.checked,true);
+    els.keyToggle.click();
+    ctx.orgCheckStatus=0;
+    await els.orgCheck.click();
+    els.done.click();
+    assert.equal(choice.checked,true);
+    await ctx.send(false);
+    assert.equal(els.orgTotal.textContent,'1');
+    assert.equal(els.orgWarning.hidden,false);
+    assert.deepEqual(ctx.posts,[]);
+    assert.deepEqual(ctx.orgPosts,[]);
+    await ctx.send();
+    assert.deepEqual(ctx.posts,[original('Recover both keys')]);
+    assert.deepEqual(ctx.orgPosts.map(post=>post.body),ctx.posts);
+  });
+}
+
+test('a complaint withdrawn during key recovery stays withdrawn after a successful check',async()=>{
+  const ctx=await ready(),{els}=ctx;
+  await enableOrg(ctx);
+  const choice=await recoverPrimaryWithDeniedComplaint(ctx,true);
+  assert.equal(choice.disabled,false);
+  choice.checked=false;
+  choice.onchange();
+  els.keyToggle.click();
+  ctx.orgCheckStatus=0;
+  await els.orgCheck.click();
+  els.done.click();
+  assert.equal(choice.checked,false);
+  await ctx.send();
+  assert.equal(ctx.posts.length,1);
+  assert.deepEqual(ctx.orgPosts,[]);
+});
+
+for(const loss of ['consent','access','key']){
+  test('losing '+loss+' clears a complaint preserved during recovery',async()=>{
+    const ctx=await ready(),{els}=ctx;
+    await enableOrg(ctx);
+    const choice=await recoverPrimaryWithDeniedComplaint(ctx,false);
+    els.keyToggle.click();
+    if(loss==='consent'){
+      els.orgOk.checked=false;
+      await els.orgOk.onchange();
+    }else if(loss==='access'){
+      const access={origins:['https://api.spam.org/*']};
+      await chrome.permissions.remove(access);
+      await ctx.onRemoved(access);
+    }else await els.orgForget.click();
+    assert.equal(choice.checked,false);
+    assert.equal(choice.disabled,true);
+    ctx.orgCheckStatus=0;
+    await enableOrg(ctx);
+    els.done.click();
+    assert.equal(choice.disabled,false);
+    assert.equal(choice.checked,false);
+    assert.deepEqual(ctx.posts,[]);
+    assert.deepEqual(ctx.orgPosts,[]);
+  });
+}
+
 test('a rejected saved key blocks optional reporting until a successful recheck',async()=>{
   for(const status of [401,403]){
     const ctx=await ready(),{els}=ctx;

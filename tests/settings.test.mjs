@@ -477,7 +477,7 @@ test('Settings uses a shared success badge only for explicit success and keeps s
   let result={category:'spam',ok:false,label:'Check failed'};
   const ctx=await launch(),{els,state}=ctx;
   const service={...primary,check:async()=>result};
-  const panel=keyPanel(service,els,async task=>{
+  const panel=keyPanel(service,{...els,termsAccepted:els.ok},async task=>{
     await task();
     panel.update(false);
   });

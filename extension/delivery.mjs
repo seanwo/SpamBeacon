@@ -2,14 +2,18 @@ import {dashboards} from './services.mjs';
 import {eligible} from './queue.mjs';
 import {readKey} from './keys.mjs';
 
-// Validate all required credentials and access before any provider request.
-async function checkBatchAccess(destinations,{onPrepare,onAuthorizationDenied}){
+function requiredServices(destinations){
   // A completed prerequisite still needs valid credentials for dependent retries.
   const required=new Set();
   for(const service of destinations){
     if(service.requires)required.add(service.requires);
     required.add(service);
   }
+  return required;
+}
+
+// Resolve every key and site grant before making any provider request.
+async function loadBatchCredentials(required){
   const keys={};
   for(const service of required){
     const {slot,id,access}=service;
@@ -19,7 +23,10 @@ async function checkBatchAccess(destinations,{onPrepare,onAuthorizationDenied}){
     if(access&&!await chrome.permissions.contains(access))return {blocked:service,reason:'access'};
     keys[slot]=apiKey;
   }
-  // Check prerequisites once, even when only a dependent retry remains.
+  return {keys};
+}
+
+async function verifyBatchCredentials(required,keys,{onPrepare,onAuthorizationDenied}){
   for(const service of required){
     onPrepare?.('Checking '+service.name+' API key…');
     const result=await service.check(keys[service.slot]);
@@ -31,6 +38,13 @@ async function checkBatchAccess(destinations,{onPrepare,onAuthorizationDenied}){
     return {blocked:service,reason:'unverified',label:result.label,detail:result.detail};
   }
   return {keys};
+}
+
+async function checkBatchAccess(destinations,callbacks){
+  const required=requiredServices(destinations);
+  const access=await loadBatchCredentials(required);
+  if(access.blocked)return access;
+  return verifyBatchCredentials(required,access.keys,callbacks);
 }
 
 async function pauseService(delivery,service,{label,detail,authorizationDenied,outcome},failedRow){
@@ -108,7 +122,7 @@ function deliveryIssues({paused,started},destinations){
   for(const {slot,name,dashboardTitle} of destinations){
     if(!paused[slot])continue;
     const {label}=paused[slot];
-    issues.push({slot,...paused[slot],dashboard:dashboardTitle,text:name+' · '+label+(!started?' No email sent.':'')});
+    issues.push({slot,...paused[slot],dashboardTitle,text:name+' · '+label+(!started?' No email sent.':'')});
   }
   return issues;
 }

@@ -77,7 +77,7 @@ export const capturePatterns=Object.fromEntries(
   Object.entries(rules).map(([name,pattern])=>[name,[pattern.source,pattern.flags]])
 );
 
-export function inspect(raw){
+export function validateSource(raw){
   const bytes=new TextEncoder().encode(raw).length;
   if(bytes>messageMaxBytes) throw new ImportError(sizeLimitError,'too large');
   const separator=rules.separator.exec(raw);
@@ -86,6 +86,11 @@ export function inspect(raw){
   const unfolded=raw.slice(0,separator.index).replace(rules.fold,' ');
   if(!rules.sender.test(unfolded)||!rules.routing.test(unfolded))
     throw new IncompleteSourceError();
+  return {bytes,unfolded};
+}
+
+export function inspect(raw){
+  const {bytes,unfolded}=validateSource(raw);
   const from=displayHeader(unfolded.match(/^from:(.*)$/im)?.[1]||'',true);
   const subject=displayHeader(unfolded.match(/^subject:(.*)$/im)?.[1]||'')||'(No subject)';
   return {raw,bytes,from,subject,attachment:/^content-disposition:\s*attachment/im.test(raw)};

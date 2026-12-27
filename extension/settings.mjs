@@ -5,7 +5,7 @@ import {validToken} from './core.mjs';
 
 const moveError='Possible duplicate keys. Select Forget Key, then re-enter it.';
 
-function bindTermsPreference(serviceId,{ok:termsCheckbox,termsInfo},run){
+function bindTermsPreference(serviceId,{termsAccepted:termsCheckbox,termsInfo},runExclusive){
   const termsId=serviceId+'TermsAccepted';
   async function loadTerms(){
     termsCheckbox.checked=false;
@@ -26,7 +26,7 @@ function bindTermsPreference(serviceId,{ok:termsCheckbox,termsInfo},run){
       termsInfo.textContent='Could not save this change. Your choice only applies to this window.';
     }
   }
-  termsCheckbox.onchange=()=>run(saveTerms);
+  termsCheckbox.onchange=()=>runExclusive(saveTerms);
   return loadTerms;
 }
 
@@ -62,12 +62,12 @@ function keyFeedback({lookup,dismissKey,keyText,checkStatus,keyInfo},returnFocus
 }
 
 // Each controller owns only its service's settings. Keys are read on demand.
-export function keyPanel({id:serviceId,access,optionalAccess,check:checkKey},fields,run){
-  const {key:keyInput,remember,keyInfo,ok:termsCheckbox,save,check:recheck,forget,keyText}=fields;
+export function keyPanel({id:serviceId,access,optionalAccess,check:checkKey},fields,runExclusive){
+  const {key:keyInput,remember,keyInfo,termsAccepted:termsCheckbox,save,check:recheck,forget,keyText}=fields;
   let hasSavedKey=false,remembered=false,storageError=false,accessGranted=!access;
   // A service denial is independent of browser permissions and key storage.
   let authorizationDenied=false,statusWriteFailed=false;
-  const loadTerms=bindTermsPreference(serviceId,fields,run);
+  const loadTerms=bindTermsPreference(serviceId,fields,runExclusive);
   const {showResult,showRemoval,resetLookup,showBadge}=keyFeedback(fields,()=>{
     (hasSavedKey?recheck:keyInput).focus({preventScroll:true});
   });
@@ -279,9 +279,9 @@ export function keyPanel({id:serviceId,access,optionalAccess,check:checkKey},fie
     }
   }
   keyInput.oninput=draftChanged;
-  remember.onchange=()=>run(changeStorage);
-  save.onclick=()=>run(saveDraft);
-  forget.onclick=()=>run(removeKey);
-  recheck.onclick=()=>run(checkSavedKey);
+  remember.onchange=()=>runExclusive(changeStorage);
+  save.onclick=()=>runExclusive(saveDraft);
+  forget.onclick=()=>runExclusive(removeKey);
+  recheck.onclick=()=>runExclusive(checkSavedKey);
   return {init,invalidate,rejectKey,configured,ready,focus,resetInput,update,hasKey:()=>hasSavedKey};
 }

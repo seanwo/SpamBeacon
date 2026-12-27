@@ -1,4 +1,5 @@
 import {IncompleteSourceError} from './core.mjs';
+import {dashboards} from './services.mjs';
 import {queueSummary} from './queue.mjs';
 
 export const plural=(n,word,multiple=word+'s')=>n+' '+(n===1?word:multiple);
@@ -60,8 +61,7 @@ function deliveryMessage({issues,summary}){
   if(!issues.length)return {text:summary};
   if(issues.length===1)return issues[0];
   const uncertain=issues.filter(issue=>issue.uncertain);
-  const target=uncertain.length===1?uncertain[0].dashboard:'both dashboards';
-  const action=uncertain.length?'Check '+target+' before retrying.':'Review details before retrying.';
+  const action=uncertain.length?'Check '+dashboards(uncertain)+' before retrying.':'Review details before retrying.';
   return {
     text:plural(issues.length,'issue')+' · '+action,
     detail:issues.map(issue=>[issue.text,issue.detail].filter(Boolean).join(' ')).join('\n')
@@ -152,9 +152,15 @@ export function feedback($){
   function showsError(row,slot,label){
     return delivery?.issues.some(issue=>issue.slot===slot&&issue.label===label&&issue.affected.has(row));
   }
-  function update(batch,ready,blockedCheck){
-    if(failedCheck&&failedCheck!==blockedCheck)displayNotice('','');
+  function update(batch,ready,blockedService){
+    if(failedCheck&&failedCheck!==blockedService)displayNotice('','');
     if(!delivery)return;
+    pruneResolvedIssues(ready);
+    const summary=updateDeliverySummary(batch);
+    renderDeliveryFeedback(summary);
+    clearResolvedDelivery(summary);
+  }
+  function pruneResolvedIssues(ready){
     // A deselected step no longer belongs to the pause, even if selected again later.
     for(const {slot,affected} of delivery.issues){
       if(!slot)continue;
@@ -164,23 +170,24 @@ export function feedback($){
     }
     delivery.issues=delivery.issues.filter(issue=>issue.affected.size&&
       (!issue.authorizationDenied||!ready(issue.slot)));
+  }
+  function updateDeliverySummary(batch){
     const summary=queueSummary(batch);
     const unresolved=batch.summary.failed||batch.summary.paused;
     delivery.summary=unresolved?summary.text:'';
-    if(!delivery.inline){
-      showWarning();
-      if(!unresolved&&!delivery.issues.length)delivery=null;
-      return;
-    }
+    return {...summary,unresolved};
+  }
+  function renderDeliveryFeedback(summary){
+    if(!delivery.inline)return showWarning();
     if(delivery.issues.length){
       const {text,detail}=deliveryMessage(delivery);
       displayNotice(text,'error',0,detail);
-    }else if(unresolved)displayNotice(summary.text,summary.tone);
-    else{
-      // A refresh must not restart a successful banner or claim new arrivals were sent.
-      delivery=null;
-      displayNotice(summary.text,summary.tone,summary.tone==='ok'?detailDuration:0);
-    }
+    }else if(summary.unresolved)displayNotice(summary.text,summary.tone);
+    else displayNotice(summary.text,summary.tone,summary.tone==='ok'?detailDuration:0);
+  }
+  function clearResolvedDelivery({unresolved}){
+    // A refresh must not restart a successful banner or claim new arrivals were sent.
+    if(!unresolved&&!delivery.issues.length)delivery=null;
   }
   return {notice,checkFailed,reset,removed,ingestionHint,ingestionResult,ingestionError,finish,showsError,update};
 }

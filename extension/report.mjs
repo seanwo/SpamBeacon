@@ -20,13 +20,14 @@ setupAbout($);
 
 const rows = [];
 const cards=new WeakMap();
-let busy=true,sending=false,blockedCheck;
+const recoveringChoices=new Map();
+let busy=true,sending=false,blockedService;
 const fields=renderServices($);
 const controls={};
-for(const service of apiServices)controls[service.slot]=keyPanel(service,fields[service.slot],run);
+for(const service of apiServices)controls[service.slot]=keyPanel(service,fields[service.slot],runExclusive);
 const panels=Object.values(controls);
 const primaryPanel=controls[primary.slot];
-const ui=views($,()=>panels.forEach(panel=>panel.resetInput()),refresh);
+const ui=views($,()=>panels.forEach(panel=>panel.resetInput()),onViewChange);
 const available=({slot,requires})=>controls[requires.slot].ready()&&controls[slot].ready();
 const messages=feedback($);
 const {notice}=messages;
@@ -41,7 +42,7 @@ chrome.permissions.onRemoved.addListener(({origins=[]})=>{
   }
 });
 
-async function run(task){
+async function runExclusive(task){
   if(busy)return;
   busy=true;
   refresh();
@@ -50,17 +51,42 @@ async function run(task){
     refreshAvailability();
   }
 }
-function refreshAvailability(){
-  // Losing access clears only uncommitted choices. Accepted rows keep their retries.
+
+// Only choices in the confirmed batch survive key rejection. A second key
+// can fail while the service that opened Settings is being recovered.
+function preserveChoices(batch){
   for(const service of optionalServices){
-    if(available(service))continue;
-    // Keep confirmed choices during key recovery unless consent, access, or a key is lost.
-    if(blockedCheck&&[service,service.requires].includes(blockedCheck)&&
-      controls[service.slot].configured()&&controls[service.requires.slot].configured())continue;
-    for(const row of rows)if(row.reports[service.requires.slot]!=='submitted')row.reports[service.slot]=null;
+    if(!batch.destinations.includes(service))continue;
+    const selected=new WeakSet();
+    for(const {row,steps} of batch.work)if(steps.includes(service))selected.add(row);
+    recoveringChoices.set(service,selected);
+  }
+}
+
+function onViewChange(leavingSettings){
+  if(leavingSettings){
+    if(blockedService&&controls[blockedService.slot].ready())blockedService=null;
+    for(const service of recoveringChoices.keys()){
+      if(available(service))recoveringChoices.delete(service);
+    }
   }
   refresh();
 }
+
+function refreshAvailability(){
+  for(const service of optionalServices){
+    if(available(service))continue;
+    const {slot,requires}=service;
+    // Losing a key, consent, or access ends recovery for uncommitted choices.
+    if(!controls[slot].configured()||!controls[requires.slot].configured())recoveringChoices.delete(service);
+    const preserved=recoveringChoices.get(service);
+    for(const row of rows){
+      if(row.reports[requires.slot]!=='submitted'&&!preserved?.has(row))row.reports[slot]=null;
+    }
+  }
+  refresh();
+}
+
 function optionalAvailability(){
   const availability={};
   for(const service of optionalServices){
@@ -69,25 +95,38 @@ function optionalAvailability(){
   }
   return availability;
 }
+function hasOutstandingWork(batch,{slot,requires}){
+  if(!requires)return batch.work.length+batch.paused>0;
+  const calls=batch.calls[slot];
+  return total(calls)+calls.paused>0;
+}
+
 function refresh(changed=rows){
   const availability=optionalAvailability();
   for(const row of changed)cards.get(row).draw({busy,availability});
   const batch=plan(rows,availability);
-  if(blockedCheck){
-    const {slot,requires}=blockedCheck;
-    const calls=batch.calls[slot];
-    const outstanding=requires?total(calls)+calls.paused:batch.work.length+batch.paused;
-    if(!outstanding||(!$('settings').hidden&&controls[slot].ready()))blockedCheck=null;
-  }
-  messages.update(batch,slot=>controls[slot].ready(),blockedCheck);
+  if(blockedService&&!hasOutstandingWork(batch,blockedService))blockedService=null;
+  messages.update(batch,slot=>controls[slot].ready(),blockedService);
+  updateCounts(batch.counts);
+  updateControls();
+  updateSubmission(batch);
+}
+
+function updateCounts(counts){
   $('count').textContent=String(rows.length);
-  for(const [name,n] of Object.entries(batch.counts))$(name).textContent=String(n);
+  for(const [name,n] of Object.entries(counts))$(name).textContent=String(n);
   $('empty').hidden=!!rows.length;
+}
+
+function updateControls(){
   $('keyToggle').disabled=busy;
   $('done').disabled=busy&&!$('settings').hidden;
   $('clear').disabled=busy||ingestion.importing||!rows.length;
   for(const panel of panels)panel.update(busy);
-  const button=submitButton(batch,primaryPanel.ready()&&!blockedCheck,sending);
+}
+
+function updateSubmission(batch){
+  const button=submitButton(batch,primaryPanel.ready()&&!blockedService,sending);
   const paused=optionalServices.filter(({slot})=>batch.calls[slot].paused);
   if(paused.length)$('reviewTerms').textContent='Review '+paused.map(service=>service.name).join(' and ')+' Settings to resume paused reports';
   $('reviewTerms').hidden=busy||!$('settings').hidden||!batch.paused||!!button.settings;
@@ -98,7 +137,7 @@ function refresh(changed=rows){
 
 function configure(){
   if(busy)return;
-  const target=blockedCheck?controls[blockedCheck.slot]:panels.find(panel=>!panel.ready());
+  const target=blockedService?controls[blockedService.slot]:panels.find(panel=>!panel.ready());
   if($('settings').hidden)ui.settings();
   target?.focus();
 }
@@ -129,6 +168,7 @@ function onRemove(row){
 function onChoose(row,slot,checked){
   const service=optionalServices.find(item=>item.slot===slot);
   if(service&&!busy&&optionalChoice(row,service,available(service)).canChoose){
+    if(!checked)recoveringChoices.get(service)?.delete(row);
     row.reports[slot]=checked?'pending':null;
   }
   refresh([row]);
@@ -136,10 +176,10 @@ function onChoose(row,slot,checked){
 
 function add(raw,input){
   const row=createRow(raw,input);
-  const prior=findDuplicate(rows,raw,input);
-  if(prior){
-    prior.inputs.add(input);
-    const view=cards.get(prior);
+  const existingRow=findDuplicate(rows,raw,input);
+  if(existingRow){
+    existingRow.inputs.add(input);
+    const view=cards.get(existingRow);
     if(!$('review').hidden)$('list').scrollTop=view.card.offsetTop;
     view.highlight('duplicate');
     return 'duplicate';
@@ -188,7 +228,8 @@ async function deliver(batch){
   if(blocked){
     if(reason!=='unverified')controls[blocked.slot].invalidate(reason);
     if(reason==='denied'||reason==='unverified'){
-      blockedCheck=blocked;
+      preserveChoices(batch);
+      blockedService=blocked;
       return messages.checkFailed(blocked,reason==='denied'?'Invalid key. Review Settings.':label,detail);
     }
     const message=reason==='access'?blocked.name+' · Check site access.':
@@ -199,11 +240,11 @@ async function deliver(batch){
   messages.finish(issues);
 }
 
-const submitReports=()=>run(async()=>{
+const submitReports=()=>runExclusive(async()=>{
   // Freeze the exact destinations before confirmation. Later additions are
   // visible immediately, but cannot join an already reviewed batch.
   const batch=plan(rows,optionalAvailability());
-  if(ingestion.importing||blockedCheck||!primaryPanel.ready()||!batch.work.length)return;
+  if(ingestion.importing||blockedService||!primaryPanel.ready()||!batch.work.length)return;
   try{
     if(!await confirmBatch($,batch))return;
     await deliver(batch);

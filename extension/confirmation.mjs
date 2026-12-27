@@ -14,9 +14,14 @@ export function confirmClear($,count,onConfirm){
 }
 
 export function confirmBatch($,batch){
-  const dialog=$('confirm');
+  renderBatchSummary($,batch);
+  renderServiceCounts($,batch.calls);
+  renderDisclosures($,batch.destinations);
+  return showConfirmationDialog($);
+}
+
+function renderBatchSummary($,batch){
   const messageCount=batch.work.length;
-  const reasons=[],notes=[];
   const retries=batch.destinations.filter(({slot})=>batch.calls[slot].retry);
   const summary=[plural(messageCount,'message')];
   if(batch.retries)summary.push(plural(batch.retries,'retry','retries'));
@@ -24,13 +29,16 @@ export function confirmBatch($,batch){
   $('confirmText').textContent=summary.join(' · ');
   $('retryWarning').hidden=!retries.length;
   $('retryWarning').textContent=retries.length?'Check '+dashboards(retries)+' before retrying.':'';
+}
+
+function renderServiceCounts($,calls){
+  const notes=[];
   for(const service of apiServices){
     const {slot,name,requires}=service;
-    const counts=batch.calls[slot];
+    const counts=calls[slot];
     const active=!!total(counts);
     $(slot+'Line').hidden=!active;
     if(requires)$(slot+'Consent').hidden=!active;
-    if(active)reasons.push(service.name+' — '+service.reason);
     $(slot+'New').textContent=String(counts.fresh);
     $(slot+'Retry').textContent=String(counts.retry);
     $(slot+'Total').textContent=String(total(counts));
@@ -40,11 +48,19 @@ export function confirmBatch($,batch){
   }
   $('dependencies').hidden=!notes.length;
   $('dependencies').textContent=notes.join(' ');
+}
+
+function renderDisclosures($,destinations){
+  const reasons=destinations.map(service=>service.name+' — '+service.reason);
   $('reasons').textContent=reasons.join('\n');
   $('warning').textContent=$('privacy').textContent;
-  const includesOrg=batch.destinations.includes(complaint);
+  const includesOrg=destinations.includes(complaint);
   $('warning').hidden=includesOrg;
   $('orgWarning').hidden=!includesOrg;
+}
+
+function showConfirmationDialog($){
+  const dialog=$('confirm');
   return new Promise(resolve=>{
     dialog.returnValue='';
     dialog.onclose=()=>resolve(dialog.returnValue==='send');

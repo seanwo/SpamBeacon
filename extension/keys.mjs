@@ -12,9 +12,9 @@ function record(service, action, value){
     const tx=db.transaction('credentials',action==='read'?'readonly':'readwrite');
     tx.onabort=()=>reject(tx.error);
     const store=tx.objectStore('credentials');
-    const op=action==='read'?store.get(service):
+    const requestOperation=action==='read'?store.get(service):
       action==='write'?store.put(value,service):store.delete(service);
-    tx.oncomplete=()=>resolve(op.result);
+    tx.oncomplete=()=>resolve(requestOperation.result);
    }catch(e){reject(e)}
    finally{db.close()}
   };
@@ -68,41 +68,56 @@ export async function readKey(service='spamhaus'){
  return {apiKey:new TextDecoder().decode(plain),remember:true,...status};
 }
 
-export async function saveKey(apiKey,remember,service='spamhaus',denied=false){
- if(!apiKey)throw Error('Missing key');
- const session=chrome.storage.session;
- const {id,entry:previous,saved}=await stored(service);
- let encrypted;
- if(remember){
-  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(apiKey));
-  encrypted={key,iv,data};
-  if(denied)encrypted.denied=true;
-  if(!previous)return record(service,'write',encrypted);
- }else if(!saved)return session.set({[id]:sessionValue(apiKey,denied)});
+async function encryptCredential(apiKey,denied){
+ const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(apiKey));
+ const encrypted={key,iv,data};
+ if(denied)encrypted.denied=true;
+ return encrypted;
+}
 
+async function restoreCredential(service,{id,entry,saved},sessionChanged){
+ try{
+  if(sessionChanged){
+   if(entry)await chrome.storage.session.set({[id]:entry});
+   else await chrome.storage.session.remove(id);
+  }
+  if(saved)await record(service,'write',saved);
+  else await record(service,'delete');
+ }catch{throw new IncompleteKeyMove('Could not restore key storage')}
+}
+
+async function moveCredential(service,previous,{entry,saved}){
+ const {id}=previous;
+ const session=chrome.storage.session;
  // Mark the encrypted copy before crossing stores. An interrupted move
  // stays blocked even if the browser drops the session before the next read.
- await record(service,'write',{...(encrypted||saved),pending:true});
- let changed=false;
+ await record(service,'write',{...(saved||previous.saved),pending:true});
+ let sessionChanged=false;
  try{
-  if(remember)await session.remove(id);
-  else await session.set({[id]:sessionValue(apiKey,denied)});
-  changed=true;
-  if(remember)await record(service,'write',encrypted);
+  if(saved)await session.remove(id);
+  else await session.set({[id]:entry});
+  sessionChanged=true;
+  if(saved)await record(service,'write',saved);
   else await record(service,'delete');
  }catch(error){
-  try{
-   if(changed){
-    if(previous)await session.set({[id]:previous});
-    else await session.remove(id);
-   }
-   if(saved)await record(service,'write',saved);
-   else await record(service,'delete');
-  }catch{throw new IncompleteKeyMove('Could not restore key storage')}
+  await restoreCredential(service,previous,sessionChanged);
   throw error;
  }
+}
+
+export async function saveKey(apiKey,remember,service='spamhaus',denied=false){
+ if(!apiKey)throw Error('Missing key');
+ const previous=await stored(service);
+ if(remember){
+  const saved=await encryptCredential(apiKey,denied);
+  if(!previous.entry)return record(service,'write',saved);
+  return moveCredential(service,previous,{saved});
+ }
+ const entry=sessionValue(apiKey,denied);
+ if(!previous.saved)return chrome.storage.session.set({[previous.id]:entry});
+ return moveCredential(service,previous,{entry});
 }
 
 export async function forgetKey(service='spamhaus'){

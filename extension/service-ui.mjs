@@ -21,7 +21,9 @@ function settingsFields(parent,service){
   const {name,slot,account,keyUrl,terms,privacy}=service;
   const fields={};
   function field(container,tag,key,text='',style=''){
-    const id=service===primary?key:slot+key[0].toUpperCase()+key.slice(1);
+    // Preserve the existing ok and orgOk control IDs.
+    const idKey=key==='termsAccepted'?'ok':key;
+    const id=service===primary?idKey:slot+idKey[0].toUpperCase()+idKey.slice(1);
     return fields[key]=add(container,tag,text,style,id);
   }
   const header=add(parent,'div','','row space keyLabel');
@@ -56,7 +58,7 @@ function settingsFields(parent,service){
   dismiss.append(symbol('statusClose'));
   add(parent,'hr');
   const choice=add(parent,'label','','choice');
-  Object.assign(field(choice,'input','ok'),{type:'checkbox',autocomplete:'off'});
+  Object.assign(field(choice,'input','termsAccepted'),{type:'checkbox',autocomplete:'off'});
   const consent=add(choice,'span','I accept the ');
   link(consent,terms,name+' terms');
   if(privacy){

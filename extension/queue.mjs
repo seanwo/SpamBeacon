@@ -69,19 +69,19 @@ export function findDuplicate(rows,raw,input){
   const source=comparisonSource(raw);
   // Outlook's clipboard can substitute a regular space for a nonbreaking
   // space. Allow that one-for-one difference only between Capture and Paste.
-  const other=input==='capture'?'paste':input==='paste'?'capture':null;
-  const clipboard=other&&source.replaceAll('\u00a0',' ');
+  const alternateInput=input==='capture'?'paste':input==='paste'?'capture':null;
+  const clipboard=alternateInput&&source.replaceAll('\u00a0',' ');
   let alternate;
   for(const row of rows){
-    let prior=comparisons.get(row);
-    if(!prior){
-      prior={source:comparisonSource(row.raw)};
-      comparisons.set(row,prior);
+    let cachedComparison=comparisons.get(row);
+    if(!cachedComparison){
+      cachedComparison={source:comparisonSource(row.raw)};
+      comparisons.set(row,cachedComparison);
     }
-    if(prior.source===source)return row;
-    if(other&&row.inputs.has(other)&&!alternate){
-      prior.clipboard??=prior.source.replaceAll('\u00a0',' ');
-      if(prior.clipboard===clipboard)alternate=row;
+    if(cachedComparison.source===source)return row;
+    if(alternateInput&&row.inputs.has(alternateInput)&&!alternate){
+      cachedComparison.clipboard??=cachedComparison.source.replaceAll('\u00a0',' ');
+      if(cachedComparison.clipboard===clipboard)alternate=row;
     }
   }
   return alternate;

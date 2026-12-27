@@ -19,7 +19,7 @@ export function setupAbout($){
 }
 
 // One shared, viewport-positioned popover. Never insert message content here.
-export function views($,resetKeys,refresh){
+export function views($,resetKeys,onViewChange){
   const popup=$('infoPanel'),list=$('list');
   let trigger,content,last,returnTo,scroll=0;
   function closeInfo(focus=false){
@@ -86,7 +86,8 @@ export function views($,resetKeys,refresh){
     menu(false);
     const help=name==='help',settings=name==='settings';
     if(!$('review').hidden&&name){scroll=list.scrollTop;returnTo=from}
-    if(settings||!$('settings').hidden)resetKeys();
+    const leavingSettings=!$('settings').hidden&&!settings;
+    if(settings||leavingSettings)resetKeys();
     $('review').hidden=!!name;
     $('settings').hidden=!settings;
     $('help').hidden=!help;
@@ -95,7 +96,7 @@ export function views($,resetKeys,refresh){
     $('done').hidden=!name;
     $('identity').hidden=$('dashToggle').hidden=help;
     $('helpTitle').hidden=!help;
-    refresh();
+    onViewChange(leavingSettings);
     if(name){
       $(name).scrollTop=0;
       $('done').focus();
@@ -110,7 +111,7 @@ export function views($,resetKeys,refresh){
   for(const section of instructions){
     section.ontoggle=()=>{
       if(!section.open)return;
-      for(const other of instructions)if(other!==section)other.open=false;
+      for(const otherSection of instructions)if(otherSection!==section)otherSection.open=false;
     };
   }
   $('guide').onclick=()=>view('help',trigger);
