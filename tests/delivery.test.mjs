@@ -1,6 +1,7 @@
+import {recordRequests} from './helpers/api-mock.mjs';
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import {html,source,launch,ready,find,badge,subject,removeButton,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,skipBatchWait} from './helpers/window.mjs';
+import {html,source,launch,ready,readyWithOrg,find,badge,subject,removeButton,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,skipBatchWait} from './helpers/window.mjs';
 
 test('terms start unchecked and cancelling confirmation makes no requests',async()=>{
   const ctx=await launch(), {els}=ctx;
@@ -89,11 +90,10 @@ test('confirmed batches show progress in submission order and reset on completio
   assert.equal(els.send.disabled,true);
   ctx.add('Second in line');
   ctx.add('First in line');
-  const mock=global.fetch,progress=[];
-  global.fetch=async(url,opts)=>{
-    if(opts.method==='POST')progress.push([els.progress.hidden,els.progress.value,els.progress.max,els.send.disabled,els.send.textContent,els.progressText.textContent]);
-    return mock(url,opts);
-  };
+  const progress=recordRequests(t,options=>{
+    if(options.method==='POST')return [els.progress.hidden,els.progress.value,els.progress.max,
+      els.send.disabled,els.send.textContent,els.progressText.textContent];
+  });
   await ctx.send();
   assert.deepEqual(progress,[
     [false,0,2,true,'Submitting…','Submitting 1 of 2 messages… 0% · Keep this window open.'],
@@ -106,16 +106,11 @@ test('confirmed batches show progress in submission order and reset on completio
   counts(els,2,0,2,0);
 });
 
-test('a single message stays at zero through both requests and finishes even on rejection',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+test('a single message stays at zero through both requests and finishes even on rejection',async t=>{
+  const ctx=await readyWithOrg(),{els}=ctx;
   addOrg(ctx,'Both destinations');
   ctx.orgAnswers.push(400);
-  const mock=global.fetch,progress=[];
-  global.fetch=async(url,opts)=>{
-    progress.push([els.progress.hidden,els.progress.value,els.progressText.textContent]);
-    return mock(url,opts);
-  };
+  const progress=recordRequests(t,()=>[els.progress.hidden,els.progress.value,els.progressText.textContent]);
   await ctx.send();
   assert.deepEqual(progress,[
     [true,'','Checking Spamhaus API key…'],
@@ -198,8 +193,7 @@ test('mixed delivery uses each service key only at its own endpoint and cancella
 });
 
 test('optional choices enforce the byte boundary and lock after acceptance even on stale events',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   for(const bytes of [99,100]){
     ctx.paste(source('Size').padEnd(bytes,'x'));
     const box=checkbox(els.list.children[0]);
@@ -217,8 +211,7 @@ test('optional choices enforce the byte boundary and lock after acceptance even 
 });
 
 test('Spamhaus acceptance replaces an unselected choice with a status and keeps help available',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const card=addOrg(ctx,'Choice');
   ctx.answers.push(400);
   await ctx.send();
@@ -233,8 +226,7 @@ test('Spamhaus acceptance replaces an unselected choice with a status and keeps 
 });
 
 test('new arrivals during confirmation and sending stay out of that batch',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   addOrg(ctx,'Original');
   const pending=els.send.click();
   assert.equal(els.confirmTitle.textContent,'Submit reports?');

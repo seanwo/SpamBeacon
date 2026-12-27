@@ -53,8 +53,8 @@ test('aborted final transaction rolls back a storage move in either direction',a
   const session=chrome.storage.session;
   const action=remember?'remove':'set';
   const change=session[action];
-  session[action]=value=>{
-   change(value);
+  session[action]=async value=>{
+   await change(value);
    state.abortNextWrite=true;
   };
   await assert.rejects(saveKey('replacement',remember),/Write transaction aborted/);
@@ -177,8 +177,8 @@ test('failed final device write restores the previous session key',async()=>{
  await saveKey('previous',false);
  const session=chrome.storage.session;
  const remove=session.remove;
- session.remove=id=>{
-  remove(id);
+ session.remove=async id=>{
+  await remove(id);
   state.failWrite=true;
  };
  await assert.rejects(saveKey('replacement',true));

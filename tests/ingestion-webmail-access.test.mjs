@@ -3,7 +3,8 @@ import {visibleSource,webmailTarget} from '../extension/webmail.mjs';
 import {messageMaxBytes} from '../extension/limits.mjs';
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
+import {settle} from './helpers/timing.mjs';
+import {isolatedScript} from './helpers/browser-mock.mjs';
 import {ready,counts,original,browser,authorizedBrowser} from './helpers/window.mjs';
 
 const yahooRawPath='/ws/v3/mailboxes/@.id==demo-box/messages/@.id==demo-message/content/rawplaintext';
@@ -21,13 +22,13 @@ for(const url of ['https://mail.yahoo.com/raw',yahooRawUrl]){
       chrome.scripting.executeScript=async({target,func,args})=>{
         assert.equal(target.tabId,45);
         assert.doesNotMatch(JSON.stringify(args),/demo-box|demo-message|example=ignored/);
-        const reader=vm.runInNewContext('('+func.toString()+')',{location:{origin,pathname},document,TextEncoder});
+        const reader=isolatedScript(func,{location:{origin,pathname},document,TextEncoder});
         return [{result:reader(...args)}];
       };
       const paste=()=>ctx.paste(raw.replace(/\r\n/g,'\n'));
       if(pasteFirst)paste();
       ctx.listener({capture:45},{id:chrome.runtime.id});
-      await new Promise(resolve=>setImmediate(resolve));
+      await settle();
       assert.equal(ctx.els.notice.textContent,pasteFirst?'Already added.':'Message added.');
       if(!pasteFirst)paste();
       await ctx.els.capture.click();
@@ -43,7 +44,7 @@ test('Yahoo toolbar works without a wildcard grant but a legacy grant cannot ena
   ctx.state.grants.add('https://mail.yahoo.com/*');
   const calls=browser(ctx,{id:45,url:yahooRawUrl});
   ctx.listener({capture:45},{id:chrome.runtime.id});
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.deepEqual(calls,[45]);
   await els.capture.click();
   assert.equal(els.accessTip.hidden,false);
@@ -77,7 +78,7 @@ test('Yahoo subdomains require a raw endpoint before injection and again before 
   assert.equal(webmailTarget('https://other.mail.yahoo.com'+yahooRawPath).id,'yahoo');
   const location={origin,pathname:'/inbox'};
   const document={getSelection:()=>assert.fail('read after navigation')};
-  const read=vm.runInNewContext('('+visibleSource.toString()+')',{location,document,TextEncoder});
+  const read=isolatedScript(visibleSource,{location,document,TextEncoder});
   assert.deepEqual({...read(target,messageMaxBytes,capturePatterns)},{});
   location.pathname=yahooRawPath;
   location.origin='https://other.mail.yahoo.com';
@@ -178,30 +179,39 @@ test('permission denial, errors, changed tab, or wrong provider never read a pag
   }
 });
 
-test('capture messages from other senders are ignored before tab lookup',async()=>{
-  const ctx=await ready();
-  const calls=browser(ctx,{id:23,url:yahooRawUrl});
-  const reads=[];
-  chrome.tabs.get=async id=>{reads.push(id);return {id,url:yahooRawUrl}};
-  ctx.listener({capture:23},{id:'other-extension'});
-  ctx.listener({capture:23},{});
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(reads,[]);
-  assert.deepEqual(calls,[]);
-  assert.deepEqual(ctx.permissions,[]);
-  counts(ctx.els,0,0,0,0);
-  ctx.listener({capture:23},{id:chrome.runtime.id});
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(reads,[23]);
-  assert.deepEqual(calls,[23]);
-});
+for(const [name,invalidMessages] of [
+  ['toolbar capture requires a positive integer tab ID before any browser work',
+    sender=>[0,-1,1.5,'42',null,undefined,true,NaN,Infinity].map(capture=>[{capture},sender])],
+  ['capture messages from other senders are ignored before tab lookup',
+    ()=>[[{capture:42},{id:'other-extension'}],[{capture:42},{}]]]
+]){
+  test(name,async()=>{
+    const ctx=await ready();
+    const calls=browser(ctx,{id:42,url:yahooRawUrl});
+    const reads=[];
+    chrome.tabs.get=async id=>{reads.push(id);return {id,url:yahooRawUrl}};
+    const sender={id:chrome.runtime.id};
+    for(const [message,origin] of invalidMessages(sender))ctx.listener(message,origin);
+    await settle();
+    assert.deepEqual(reads,[]);
+    assert.deepEqual(calls,[]);
+    assert.deepEqual(ctx.permissions,[]);
+    counts(ctx.els,0,0,0,0);
+    ctx.listener({capture:42},sender);
+    await settle();
+    assert.deepEqual(reads,[42]);
+    assert.deepEqual(calls,[42]);
+    assert.deepEqual(ctx.permissions,[]);
+    counts(ctx.els,1,1,0,0);
+  });
+}
 
 test('toolbar never opens the provider chooser and Escape dismisses it without a request',async()=>{
   const ctx=await ready(),{els}=ctx;
   const tab={id:19};
   const calls=browser(ctx,tab);
   ctx.listener({capture:19},{id:chrome.runtime.id});
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.equal(els.infoPanel.hidden,true);
   await els.capture.click();
   document.onkeydown({key:'Escape'});
@@ -211,7 +221,7 @@ test('toolbar never opens the provider chooser and Escape dismisses it without a
   assert.equal(els.accessTip.hidden,false);
   tab.url='https://mail.google.com/mail/?view=om';
   ctx.listener({capture:19},{id:chrome.runtime.id});
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.deepEqual(calls,[19]);
   assert.equal(els.infoPanel.hidden,true);
   assert.deepEqual(ctx.permissions,[]);
@@ -222,7 +232,7 @@ test('Capture requires ongoing access even on the same tab after a toolbar captu
   const ctx=await ready(),{els}=ctx;
   const calls=browser(ctx,{id:23,url:'https://mail.google.com/mail/?view=om'});
   ctx.listener({capture:23},{id:chrome.runtime.id});
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.deepEqual(calls,[23]);
   await els.capture.click();
   assert.equal(els.accessTip.hidden,false);

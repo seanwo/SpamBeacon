@@ -1,7 +1,8 @@
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
+import {pendingCall,settle} from './helpers/timing.mjs';
+import {browserEvent,isolatedScript} from './helpers/browser-mock.mjs';
 import {reportingPage,spamCopTab,tooLarge} from '../extension/spamcop.mjs';
 
 const home='https://www.spamcop.net/';
@@ -18,7 +19,7 @@ function page(){
   const context={URL,location:{origin:home.slice(0,-1)},getComputedStyle:node=>({visibility:node.visibility}),
     document:{baseURI:home,querySelector:q=>q==='#login input[type="submit"][value="Log Out"]',
       querySelectorAll:q=>q==='form[name="submitspam"]'?[form]:[]}};
-  const injected=vm.runInNewContext('('+reportingPage.toString()+')',context);
+  const injected=isolatedScript(reportingPage,context);
   return {box,form,context,injected,run:raw=>injected(raw,50000)};
 }
 test('hidden action field does not shadow destination, literal fill, normalized newlines, no second write',()=>{
@@ -74,16 +75,10 @@ test('textarea length boundary includes CRLF and UTF-16, lower form limits never
   assert.equal(box.value,'');
 });
 
-function event(){
-  const listeners=new Set();
-  return {listeners,addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f),
-    emit(...args){for(const f of [...listeners])f(...args)}};
-}
-const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function browser(){
   const calls=[],focus=[],opened=[],accessChecks=[];
   const tabs={
-    onUpdated:event(),onRemoved:event(),
+    onUpdated:browserEvent(),onRemoved:browserEvent(),
     async create({url,windowId,active}){
       assert.equal(url,home);assert.equal(windowId,4);assert.equal(active,true);
       const tab={url,windowId,id:opened.length+1,status:'complete',result:'ready'};
@@ -240,16 +235,30 @@ test('only Spamhaus is required and SpamCop requests both sites on explicit prep
     'https://outlook.office.com/*','https://outlook.office365.com/*','https://*.mail.yahoo.com/*']);
   assert.equal(manifest.optional_permissions,undefined);
   assert.equal(b.accessChecks.length,0);
-  const request=b.api.permissions.request;
-  b.api.permissions.request=async()=>false;
-  await c.open();
-  assert.equal(c.view.label,'Retry SpamCop');
-  assert.equal(b.opened.length,0);
-  b.api.permissions.request=request;
   await c.open();
   assert.deepEqual(b.accessChecks,[{origins:[home+'*','https://members.spamcop.net/*']}]);
-  assert.equal(c.view.message,'Form ready for review');
 });
+
+for(const failure of ['denied','exception']){
+  test('SpamCop permission request '+failure+' prevents opening a tab until explicit retry',async t=>{
+    const b=browser(),c=b.card();
+    t.mock.method(b.api.permissions,'request',async()=>{
+      if(failure==='exception')throw Error('private');
+      return false;
+    },{times:1});
+    await c.open();
+    assert.equal(c.view.label,'Retry SpamCop');
+    assert.equal(c.view.message,'Allow site access to prepare the form');
+    assert.equal(b.opened.length,0);
+    assert.deepEqual(b.calls,[]);
+    await c.open();
+    assert.deepEqual(b.accessChecks,[{origins:[home+'*','https://members.spamcop.net/*']}]);
+    assert.equal(b.opened.length,1);
+    assert.equal(c.view.message,'Form ready for review');
+    assert.deepEqual(b.calls.map(call=>call.args),[undefined,[original,50000]]);
+  });
+}
+
 test('revocation before prefill blocks the write until explicit retry and View never requests access',async()=>{
   const b=browser(),c=b.card();
   b.api.permissions.contains=async()=>false;
@@ -363,13 +372,13 @@ test('closing a tab during a write prevents a late result from marking the card 
 test('remove, close or navigation while probing cancels the pending write',async()=>{
   for(const action of ['dispose','close','navigate']){
     const b=browser(),c=b.card();
-    const probe=Promise.withResolvers();
+    const probe=pendingCall();
     b.api.scripting.executeScript=async options=>{
       b.calls.push(options);
-      return probe.promise;
+      return probe.invoke();
     };
     const pending=c.open();
-    await settle();
+    await probe.started;
     if(action==='dispose')c.dispose();
     if(action==='close')b.tabs.onRemoved.emit(1);
     if(action==='navigate')await b.complete(1,'ready','https://example.org/');
@@ -380,6 +389,22 @@ test('remove, close or navigation while probing cancels the pending write',async
     assert.equal(b.tabs.onRemoved.listeners.size,0);
   }
 });
+
+test('removal, closure or navigation during the final permission check cancels the SpamCop write',async()=>{
+  for(const action of ['dispose','close','navigate']){
+    const b=browser(),c=b.card(),permission=pendingCall();
+    b.api.permissions.contains=permission.invoke;
+    const opening=c.open();
+    await permission.started;
+    if(action==='dispose')c.dispose();
+    if(action==='close')await b.tabs.onRemoved.emit(1);
+    if(action==='navigate')await b.tabs.onUpdated.emit(1,{status:'loading'},b.opened[0]);
+    permission.resolve(true);
+    await opening;
+    assert.deepEqual(b.calls,[{id:1,args:undefined}],action);
+  }
+});
+
 test('no source supplied to a missing or subframe document',async()=>{
   for(const probe of [{frameId:0},{frameId:5,documentId:'sub'}]){
     const b=browser(),c=b.card();
@@ -410,17 +435,17 @@ test('SpamCop enforces its own ceiling even when the form has no limit',()=>{
 });
 
 test('navigation during a SpamCop write requires explicit retry on the new document',async()=>{
-  const b=browser(),c=b.card(),pending=Promise.withResolvers();
+  const b=browser(),c=b.card(),pending=pendingCall();
   let documentId='first';
   const writes=[];
   b.api.scripting.executeScript=async({target,args})=>{
     if(!args)return [{frameId:0,documentId,result:'ready'}];
     writes.push(target.documentIds[0]);
-    if(writes.length===1)return pending.promise;
+    if(writes.length===1)return pending.invoke();
     return [{result:'filled'}];
   };
   const opening=c.open();
-  await settle();
+  await pending.started;
   assert.deepEqual(writes,['first']);
   documentId='second';
   await b.complete(1,'ready');
@@ -434,14 +459,14 @@ test('navigation during a SpamCop write requires explicit retry on the new docum
 });
 
 test('a repeated completion event during a SpamCop write cannot start another fill',async()=>{
-  const b=browser(),c=b.card(),pending=Promise.withResolvers();
+  const b=browser(),c=b.card(),pending=pendingCall();
   const execute=b.api.scripting.executeScript;
   b.api.scripting.executeScript=async options=>{
     const result=await execute(options);
-    return options.args?pending.promise:result;
+    return options.args?pending.invoke():result;
   };
   const opening=c.open();
-  await settle();
+  await pending.started;
   b.tabs.onUpdated.emit(1,{status:'complete'},b.opened[0]);
   await settle();
   pending.resolve([{result:'filled'}]);
@@ -454,8 +479,8 @@ test('View SpamCop cannot become Retry while the tab is gaining focus',async()=>
   const b=browser(),c=b.card();
   const create=b.tabs.create;
   b.tabs.create=async options=>Object.assign(await create(options),{status:'loading'});
-  const focus=Promise.withResolvers(),firstWrite=Promise.withResolvers();
-  b.tabs.update=()=>focus.promise;
+  const focus=pendingCall(),firstWrite=Promise.withResolvers();
+  b.tabs.update=focus.invoke;
   const writes=[];
   let documentId='first';
   b.api.scripting.executeScript=async({args,target})=>{
@@ -468,7 +493,7 @@ test('View SpamCop cannot become Retry while the tab is gaining focus',async()=>
   assert.equal(c.view.label,'View SpamCop');
   assert.deepEqual(writes,['first']);
   const viewing=c.open();
-  await settle();
+  await focus.started;
   documentId='second';
   await b.complete(1,'ready');
   firstWrite.resolve([{result:'filled'}]);
@@ -487,10 +512,10 @@ test('navigation during explicit Retry does not transfer permission to a differe
   const create=b.tabs.create;
   b.tabs.create=async options=>Object.assign(await create(options),{result:'occupied'});
   await c.open();
-  const focus=Promise.withResolvers();
-  b.tabs.update=()=>focus.promise;
+  const focus=pendingCall();
+  b.tabs.update=focus.invoke;
   const retry=c.open();
-  await settle();
+  await focus.started;
   await b.complete(1,'ready');
   focus.resolve();
   await retry;

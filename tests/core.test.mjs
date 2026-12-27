@@ -3,7 +3,8 @@ import {messageMaxBytes} from '../extension/limits.mjs';
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
 import {capturePatterns,inspect,readFile} from '../extension/core.mjs';
-const raw='Received: from test.invalid\r\nFrom: Sender <sender@example.invalid>\r\nSubject: Example\r\n continued\r\n\r\nThis is a local "test".';
+import {foldedMessage as raw,message} from './helpers/messages.mjs';
+
 test('keeps message verbatim and unfolds summary',async()=>{
  assert.equal(inspect(raw).subject,'Example continued');
  assert.equal(await readFile(new File([raw],'demo.eml')),raw);
@@ -15,8 +16,6 @@ test('keeps message verbatim and unfolds summary',async()=>{
  await assert.rejects(readFile({name:'demo.eml',size:1,arrayBuffer:async()=>{throw Error('read failed')}}),{message:'Unable to read this file.'});
  await assert.rejects(readFile(new File([new Uint8Array([255])],'demo.eml')),{message:'Select a UTF-8 .eml file.'});
 });
-const message=(subject,from='sender@example.invalid')=>
-  'From: '+from+'\r\nDate: 1 Jan 2025\r\nSubject: '+subject+'\r\n\r\nLocal test only.';
 const encoded=text=>'=?UTF-8?B?'+Buffer.from(text).toString('base64')+'?=';
 
 test('decodes UTF-8 Base64 for both labels without changing the original or size',()=>{

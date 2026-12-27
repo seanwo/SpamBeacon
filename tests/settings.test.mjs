@@ -1,8 +1,9 @@
+import {pendingCall} from './helpers/timing.mjs';
 import {keyPanel} from '../extension/settings.mjs';
 import {primary} from '../extension/services.mjs';
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import {html,manifest,source,profile,launch,ready,find,counts,checkbox,addOrg,enableOrg} from './helpers/window.mjs';
+import {html,manifest,source,profile,launch,ready,readyWithOrg,find,counts,checkbox,addOrg,enableOrg} from './helpers/window.mjs';
 
 test('key success notices expire independently and cannot erase a later error',async t=>{
   const ctx=await launch(),{els}=ctx;
@@ -38,30 +39,41 @@ test('key success notices expire independently and cannot erase a later error',a
   assert.equal(els.keyText.textContent,'Key invalid');
 });
 
+function keyCheckControls(els){
+  return [
+    {button:els.check,badge:els.checkStatus,storage:els.keyText,lookup:els.lookup,dismiss:els.dismissKey},
+    {button:els.orgCheck,badge:els.orgCheckStatus,storage:els.orgKeyText,lookup:els.orgLookup,dismiss:els.orgDismissKey}
+  ];
+}
+
+function assertBadgeExpires(t,badge,storage){
+  t.mock.timers.tick(2999);
+  assert.equal(badge.hidden,false);
+  t.mock.timers.tick(1);
+  assert.equal(badge.hidden,true);
+  assert.equal(storage.hidden,false);
+  assert.equal(storage.textContent,'Saved for this session');
+}
+
 test('both checks restore the storage badge automatically without a dismiss button',async t=>{
-  const ctx=await ready(),{els}=ctx;
+  const ctx=await readyWithOrg(),{els}=ctx;
   els.keyToggle.click();
-  await enableOrg(ctx);
   t.mock.timers.enable({apis:['setTimeout']});
   const fetch=global.fetch;
-  for(const [button,badge,storage,lookup,dismiss] of [
-    [els.check,els.checkStatus,els.keyText,els.lookup,els.dismissKey],
-    [els.orgCheck,els.orgCheckStatus,els.orgKeyText,els.orgLookup,els.orgDismissKey]
-  ]){
-    const started=Promise.withResolvers(),finish=Promise.withResolvers();
+  for(const {button,badge,storage,lookup,dismiss} of keyCheckControls(els)){
+    const check=pendingCall();
     const request=t.mock.method(global,'fetch',async(...args)=>{
-      started.resolve();
-      await finish.promise;
+      await check.invoke();
       return fetch(...args);
     });
     const pending=button.click();
-    await started.promise;
+    await check.started;
     assert.equal(storage.hidden,true);
     assert.equal(badge.hidden,false);
     assert.equal(badge.textContent,'Checking API…');
     assert.equal(dismiss.hidden,true);
     assert.equal(lookup.textContent,'');
-    finish.resolve();
+    check.resolve();
     await pending;
     request.mock.restore();
     assert.equal(badge.textContent,'Check passed');
@@ -69,12 +81,7 @@ test('both checks restore the storage badge automatically without a dismiss butt
     assert.equal(lookup.textContent,'');
     assert.equal(dismiss.hidden,true);
     assert.equal(dismiss.onclick,null);
-    t.mock.timers.tick(2999);
-    assert.equal(badge.hidden,false);
-    t.mock.timers.tick(1);
-    assert.equal(badge.hidden,true);
-    assert.equal(storage.hidden,false);
-    assert.equal(storage.textContent,'Saved for this session');
+    assertBadgeExpires(t,badge,storage);
   }
 });
 
@@ -241,9 +248,8 @@ test('controls have unique IDs, valid references and safe external links',async(
 });
 
 test('malformed drafts for either service stay local and leave the active keys unchanged',async t=>{
-  const ctx=await ready(),{els,state}=ctx;
+  const ctx=await readyWithOrg(),{els,state}=ctx;
   els.keyToggle.click();
-  await enableOrg(ctx);
   const requests=t.mock.method(global,'fetch');
   for(const [input,save,info] of [[els.key,els.save,els.lookup],[els.orgKey,els.orgSave,els.orgLookup]]){
     input.value='Bearer invalid draft';
@@ -283,6 +289,30 @@ test('a successful API check cannot mask a failed save or incomplete removal',as
   assert.equal(els.keyText.textContent,'Not configured');
 });
 
+for(const action of ['Check API','Remember']){
+  test(action+' after session key loss clears the affected service without sending or saving a key',async t=>{
+    const ctx=await readyWithOrg(),{els,state}=ctx;
+    const card=addOrg(ctx,'Session expired');
+    els.keyToggle.click();
+    delete state.session.apiKey;
+    const requests=t.mock.method(global,'fetch');
+    if(action==='Check API')await els.check.click();
+    else{
+      els.remember.checked=true;
+      await els.remember.onchange();
+    }
+    assert.equal(requests.mock.callCount(),0);
+    assert.deepEqual(state.session,{spamorgApiKey:'org-only'});
+    assert.equal(state.records.size,0);
+    assert.equal(els.keyText.textContent,'Not configured');
+    assert.equal(els.remember.checked,false);
+    els.done.click();
+    assert.equal(checkbox(card).checked,false);
+    assert.equal(checkbox(card).disabled,true);
+    assert.equal(els.send.textContent,'Review Settings');
+  });
+}
+
 test('Check API reports a storage failure without sending credentials or displaying internal errors',async()=>{
   const ctx=await ready(),{els,state}=ctx;
   els.keyToggle.click();
@@ -290,7 +320,7 @@ test('Check API reports a storage failure without sending credentials or display
   await els.check.click();
   assert.equal(els.lookup.textContent,'Unable to verify the API key. No email sent.');
   assert.equal(els.checkStatus.className,'keystate invalid');
-  assert.equal(ctx.checks,1);
+  assert.equal(ctx.checks,0);
 });
 
 test('a public category list cannot authorize a replacement Spamhaus key',async()=>{
@@ -342,12 +372,13 @@ test('Save & Check Key requires a successful account check before installing or 
   assert.equal(els.save.hidden,true);
   assert.equal(els.check.hidden,false);
   assert.equal(els.forget.hidden,false);
-  els.key.value='replacement';els.key.oninput();
+  els.key.value=ctx.state.expectedKeys.haus='replacement';els.key.oninput();
   assert.equal(els.lookup.textContent,'');
   assert.equal(els.save.hidden,false);
   assert.equal(els.check.hidden,true);
   ctx.denied=true;
   await els.save.click();
+  ctx.state.expectedKeys.haus='demo';
   assert.equal(state.session.apiKey,'demo');
   assert.match(els.lookup.textContent,/unchanged/);
   assert.equal(els.keyInfo.textContent,'');
@@ -360,8 +391,7 @@ test('Save & Check Key requires a successful account check before installing or 
 });
 
 test('Remember immediately moves only the active key, rolls back on failure and never checks the draft',async()=>{
-  const ctx=await ready(),{els,state}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els,state}=ctx;
   els.keyToggle.click();
   els.key.value='unapplied';els.key.oninput();
   state.failWrite=true;
@@ -388,8 +418,8 @@ test('Remember immediately moves only the active key, rolls back on failure and 
   assert.deepEqual(state.session,{apiKey:'demo'});
   els.orgRemember.checked=false;await els.orgRemember.onchange();
   assert.equal(state.session.spamorgApiKey,'org-only');
-  assert.equal(ctx.checks,1);
-  assert.equal(ctx.orgChecks.length,1);
+  assert.equal(ctx.checks,0);
+  assert.equal(ctx.orgChecks.length,0);
   assert.equal(ctx.posts.length+ctx.orgPosts.length,0);
 });
 
@@ -410,19 +440,19 @@ test('invalid and inconclusive Spam.org checks never block a Spamhaus-only repor
 });
 
 test('failed Spam.org replacement preserves the saved key and Check API rechecks only that key',async()=>{
-  const ctx=await ready(),{els,state}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els,state}=ctx;
   els.keyToggle.click();
-  els.orgKey.value='replacement';els.orgKey.oninput();
+  els.orgKey.value=ctx.state.expectedKeys.org='replacement';els.orgKey.oninput();
   ctx.orgCheckStatus=503;
   await els.orgSave.click();
+  ctx.state.expectedKeys.org='org-only';
   assert.equal(state.session.spamorgApiKey,'org-only');
   assert.equal(els.orgCheckStatus.className,'keystate invalid');
   els.done.click();els.keyToggle.click();
   ctx.orgCheckStatus=0;
   await els.orgCheck.click();
   assert.equal(els.orgCheckStatus.textContent,'Check passed');
-  assert.deepEqual(ctx.orgChecks.map(c=>c.auth),['Bearer org-only','Bearer replacement','Bearer org-only']);
+  assert.deepEqual(ctx.orgChecks.map(c=>c.auth),['Bearer replacement','Bearer org-only']);
   assert.deepEqual(ctx.orgPosts,[]);
 });
 
@@ -457,8 +487,7 @@ test('an incomplete rollback blocks use of ambiguous credentials until Forget Ke
 });
 
 test('typing a key and changing another message leave existing cards untouched',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const first=addOrg(ctx,'First');
   let draws=0;
   Object.defineProperty(first,'className',{set(){draws++}});
@@ -530,8 +559,7 @@ test('a rejected active primary key needs a successful recheck before submission
 });
 
 test('temporary check failures and denied replacement drafts preserve the saved key',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const card=addOrg(ctx,'Keep selection');
   els.keyToggle.click();
   for(const status of [429,503]){
@@ -539,9 +567,10 @@ test('temporary check failures and denied replacement drafts preserve the saved 
     await els.orgCheck.click();
   }
   ctx.orgCheckStatus=401;
-  els.orgKey.value='bad-replacement';
+  els.orgKey.value=ctx.state.expectedKeys.org='bad-replacement';
   els.orgKey.oninput();
   await els.orgSave.click();
+  ctx.state.expectedKeys.org='org-only';
   els.done.click();
   assert.equal(checkbox(card).checked,true);
   ctx.orgCheckStatus=0;
@@ -683,9 +712,10 @@ test('a rejected session key stays blocked across reopen, storage moves, and fai
   await els.remember.onchange();
   assert.equal(next.state.record.denied,true);
   next.denied=true;
-  els.key.value='synthetic-wrong';
+  els.key.value=ctx.state.expectedKeys.haus='synthetic-wrong';
   els.key.oninput();
   await els.save.click();
+  ctx.state.expectedKeys.haus='demo';
   assert.equal(els.checkStatus.textContent,'Check failed');
   assert.equal(els.keyInfo.textContent,'');
   assert.equal(next.state.record.denied,true);
@@ -701,25 +731,18 @@ test('a rejected session key stays blocked across reopen, storage moves, and fai
 });
 
 test('connection failures are temporary badges and never invalidate a stored key',async t=>{
-  const ctx=await ready(),{els}=ctx;
+  const ctx=await readyWithOrg(),{els}=ctx;
   t.mock.timers.enable({apis:['setTimeout']});
   els.keyToggle.click();
-  await enableOrg(ctx);
   t.mock.method(global,'fetch',async()=>{throw Error('private')});
-  for(const [button,badge,storage,detail] of [
-    [els.check,els.checkStatus,els.keyText,els.lookup],
-    [els.orgCheck,els.orgCheckStatus,els.orgKeyText,els.orgLookup]
-  ]){
+  for(const {button,badge,storage,lookup:detail} of keyCheckControls(els)){
     await button.click();
     assert.equal(badge.textContent,'Connection failed');
     assert.equal(badge.className,'keystate invalid');
     assert.doesNotMatch(badge.title,/private/);
     assert.equal(detail.hidden,true);
     assert.equal(badge.attributes['aria-describedby'],detail.id);
-    t.mock.timers.tick(3000);
-    assert.equal(badge.hidden,true);
-    assert.equal(storage.hidden,false);
-    assert.equal(storage.textContent,'Saved for this session');
+    assertBadgeExpires(t,badge,storage);
   }
   els.done.click();
   addOrg(ctx,'Still enabled');
@@ -727,8 +750,7 @@ test('connection failures are temporary badges and never invalidate a stored key
 });
 
 test('an invalid Spam.org key is isolated, stays rejected on temporary failures, and can be forgotten',async()=>{
-  const ctx=await ready();
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg();
   ctx.orgCheckStatus=403;
   await ctx.els.orgCheck.click();
   const next=await launch(ctx.state),{els}=next;
@@ -742,7 +764,7 @@ test('an invalid Spam.org key is isolated, stays rejected on temporary failures,
   assert.equal((await launch(ctx.state)).els.orgKeyText.textContent,'Not configured');
 });
 
-test('failure to persist rejection blocks this window and warns without exposing storage errors',async()=>{
+async function rejectedKeyWithFailedWrite(){
   const ctx=await ready(),{els,state}=ctx;
   els.keyToggle.click();
   els.remember.checked=true;
@@ -751,6 +773,11 @@ test('failure to persist rejection blocks this window and warns without exposing
   ctx.denied=true;
   await els.check.click();
   assert.match(els.keyInfo.textContent,/Could not save the key status/);
+  return ctx;
+}
+
+test('failure to persist rejection blocks this window and warns without exposing storage errors',async()=>{
+  const ctx=await rejectedKeyWithFailedWrite(),{els,state}=ctx;
   els.done.click();
   assert.equal(els.send.textContent,'Review Settings');
   els.send.click();
@@ -761,4 +788,20 @@ test('failure to persist rejection blocks this window and warns without exposing
   state.failWrite=false;
   await els.check.click();
   assert.equal(els.checkStatus.textContent,'Check passed');
+});
+
+test('failed replacement cannot unblock a key whose rejection could not be saved',async()=>{
+  const ctx=await rejectedKeyWithFailedWrite(),{els,state}=ctx;
+  const previous=state.record;
+  ctx.denied=false;
+  state.expectedKeys.haus='replacement';
+  els.key.value='replacement';
+  els.key.oninput();
+  await els.save.click();
+  assert.equal(ctx.checks,2);
+  assert.match(els.keyInfo.textContent,/Could not save this key/);
+  assert.equal(state.record,previous);
+  assert.equal(els.keyText.textContent,'Key invalid');
+  els.done.click();
+  assert.equal(els.send.textContent,'Review Settings');
 });

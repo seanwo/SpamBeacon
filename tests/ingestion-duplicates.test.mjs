@@ -1,6 +1,6 @@
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import {source,ready,removeButton,counts,checkbox,original,addOrg,enableOrg,authorizedBrowser} from './helpers/window.mjs';
+import {source,ready,readyWithOrg,removeButton,counts,checkbox,original,addOrg,authorizedBrowser} from './helpers/window.mjs';
 
 test('Paste source then Capture recognizes different line endings and keeps the pasted original',async()=>{
   const ctx=await ready(),{els}=ctx;
@@ -53,8 +53,7 @@ test('similar deliveries and reused Message-IDs do not mask distinct messages',a
 });
 
 test('recapture across formats preserves the original and retries only Spam.org',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const card=addOrg(ctx,'Retry');
   ctx.orgAnswers.push(429);
   await ctx.send();

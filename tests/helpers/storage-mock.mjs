@@ -1,14 +1,34 @@
+// Model the single-key reads and removals used by the extension. Snapshot
+// writes at the call site, then commit on an asynchronous boundary.
+function storageArea(values){
+ return {
+  async set(items){
+   const copy=structuredClone(items);
+   await Promise.resolve();
+   Object.assign(values,copy);
+  },
+  async get(id){
+   await Promise.resolve();
+   return Object.hasOwn(values,id)?{[id]:structuredClone(values[id])}:{};
+  },
+  async remove(id){
+   await Promise.resolve();
+   delete values[id];
+  }
+ };
+}
+
 // Model only the supported credential schema. Reject other database versions,
 // stores and keys instead of silently routing them to an existing credential.
 export function setupStorage(){
- const session={},records=new Map();
- const state={session,records,failWrite:false,failDelete:false,abortNextWrite:false,
+ const session={},local={},records=new Map();
+ const state={session,local,records,failWrite:false,failDelete:false,abortNextWrite:false,
   get record(){return records.get('spamhaus')},
   get orgRecord(){return records.get('spamorg')}
  };
- global.chrome={runtime:{onMessage:{addListener(){}}},storage:{session:{
-  set:k=>Object.assign(session,k),get:id=>id in session?{[id]:session[id]}:{},remove:k=>delete session[k]
- }}};
+ global.chrome={runtime:{onMessage:{addListener(){}}},storage:{
+  session:storageArea(session),local:storageArea(local)
+ }};
  let created=false;
  global.indexedDB={open(name,version){
   if(name!=='spambeacon-settings'||version!==1)throw Error('Unexpected database or version');

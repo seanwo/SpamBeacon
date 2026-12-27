@@ -2,7 +2,8 @@ import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
 import {checkHausKey,lookupHausCategory,submitHaus} from '../extension/spamhaus.mjs';
 
-const raw='Received: from test.invalid\r\nFrom: Sender <sender@example.invalid>\r\nSubject: Example\r\n continued\r\n\r\nThis is a local "test".';
+import {foldedMessage as raw} from './helpers/messages.mjs';
+
 
 test('exact Spamhaus endpoint, auth, payload, no credential forwarding',async t=>{
  const fetch=t.mock.method(global,'fetch',async()=>Response.json({id:'demo'}));
@@ -127,14 +128,22 @@ test('no compatible category means no fallback POST',async()=>{
  assert.equal(calls,0);
 });
 test('400 and 422 rejection hints never display source, token, or arbitrary response text',async()=>{
- for(const [message,pattern] of [['unable to parse email content',/Source rejected/],['invalid threat_type',/Category rejected/],['missing reason',/Reason rejected/],['unknown',/Rejected/]]){
+ for(const [message,pattern,outcome] of [
+  ['unable to parse email content',/Source rejected/,'rejected'],
+  ['expired message',/Too old/,'rejected'],
+  ['size limit exceeded',/Size rejected/,'rejected'],
+  ['invalid UTF-8',/Encoding rejected/,'rejected'],
+  ['invalid threat_type',/Category rejected/,'paused'],
+  ['missing reason',/Reason rejected/,'paused'],
+  ['unknown',/Rejected/,'paused']
+ ]){
   for(const status of [400,422]){
    let n=0;
    global.fetch=async()=>{n++;return Response.json({message:message+' private@mail.invalid SecretToken '+raw},{status})};
    const r=await submitHaus('SecretToken',raw,'spam');
    assert.match(r.label,pattern);assert.match(r.detail,new RegExp('HTTP '+status));
    assert.doesNotMatch(r.label+r.detail,/private|SecretToken|example.invalid/i);
-   assert.equal(n,1);assert.equal(r.outcome,message==='unable to parse email content'?'rejected':'paused');
+   assert.equal(n,1);assert.equal(r.outcome,outcome,message);
   }
  }
 });

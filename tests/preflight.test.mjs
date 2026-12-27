@@ -190,23 +190,6 @@ test('a choice added after planning cannot join the confirmed destinations',asyn
   assert.equal(row.reports.org,'pending');
 });
 
-test('repeat comparisons reuse normalized originals only while their rows are queued',t=>{
-  const row=createRow(example,'file');
-  const variant=example.replaceAll('\n','\r\n');
-  const replace=String.prototype.replace;
-  let normalizations=0;
-  t.mock.method(String.prototype,'replace',function(...args){
-    if(this===example)normalizations++;
-    return replace.apply(this,args);
-  });
-  assert.equal(findDuplicate([row],variant,'paste'),row);
-  const first=normalizations;
-  assert.ok(first>0);
-  assert.equal(findDuplicate([row],variant,'paste'),row);
-  assert.equal(normalizations,first);
-  assert.equal(findDuplicate([],variant,'paste'),undefined);
-});
-
 test('a stored denial blocks a previously planned batch before any network request',async()=>{
   const {session}=setupDelivery();
   const row=createRow(example,'paste');

@@ -5,6 +5,8 @@ import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {pendingCall,settle} from './helpers/timing.mjs';
+import {isolatedScript} from './helpers/browser-mock.mjs';
 import {profile,launch,source,ready,badge,subject,counts,original,browser,authorizedBrowser} from './helpers/window.mjs';
 
 test('capture failure never opens help and successful capture leaves explicit help choice intact',async()=>{
@@ -47,12 +49,12 @@ test('toolbar recovers from a failed window lookup and a closed message listener
     windows:{async update(){}},tabs:{async update(){}}
   });
   for(const id of [1,2,3])click({id,url:'https://mail.google.com/'});
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.deepEqual(messages,[2,3]);
 });
 
 test('rapid toolbar clicks serialize creation, reuse the review window and pass only a tab ID',async()=>{
-  const creation=Promise.withResolvers(),calls=[];
+  const creation=pendingCall(),calls=[];
   const contexts=[{documentUrl:'other.html',windowId:1,tabId:2}];
   const click=loadWorker({
     runtime:{
@@ -62,7 +64,7 @@ test('rapid toolbar clicks serialize creation, reuse the review window and pass 
     windows:{
       create:async options=>{
         calls.push(['create',{...options}]);
-        await creation.promise;
+        await creation.invoke();
         contexts.push({documentUrl:options.url,windowId:7,tabId:8});
       },
       update:async(id,options)=>calls.push(['window',id,{...options}])
@@ -72,11 +74,11 @@ test('rapid toolbar clicks serialize creation, reuse the review window and pass 
   click({id:41,get url(){throw Error('Do not inspect the address before consent')}});
   click({id:42,url:'https://outlook.live.com/mail/'});
   click({id:43,url:'https://example.invalid/'});
-  await new Promise(resolve=>setImmediate(resolve));
+  await creation.started;
   const launch=['lookup',['create',{url:'report.html#41',type:'popup',width:520,height:775,focused:true}]];
   assert.deepEqual(calls,launch);
   creation.resolve();
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   const reuse=capture=>['lookup',['window',7,{focused:true}],['tab',8,{active:true}],['capture',{capture}]];
   assert.deepEqual(calls,[...launch,...reuse(42),...reuse(43)]);
 });
@@ -100,11 +102,11 @@ test('toolbar, Capture and injected source reader agree on supported webmail ori
     const allowed=supported.includes(origin);
     const tab={id:23,url:origin+'/'};
     click(tab);
-    await new Promise(resolve=>setImmediate(resolve));
+    await settle();
     assert.equal(launches.pop(),'report.html#23',origin);
     const calls=authorizedBrowser(ctx,tab);
     ctx.listener({capture:23},{id:chrome.runtime.id});
-    await new Promise(resolve=>setImmediate(resolve));
+    await settle();
     assert.deepEqual(calls,allowed?[23]:[],origin);
     await ctx.els.capture.click();
     assert.deepEqual(calls,allowed?[23,23]:[],origin);
@@ -121,15 +123,15 @@ test('overlapping toolbar captures keep both originals and stay busy until both 
   const pending=new Map();
   chrome.scripting={executeScript:({target})=>new Promise(resolve=>pending.set(target.tabId,resolve))};
   for(const id of [41,42])ctx.listener({capture:id},{id:chrome.runtime.id});
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.deepEqual([...pending.keys()],[41,42]);
   pending.get(42)([{result:{raw:source('Second')}}]);
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.equal(els.capture.disabled,true);
   assert.equal(els.captureLabel.textContent,'Detecting…');
   counts(els,1,1,0,0);
   pending.get(41)([{result:{raw:source('First')}}]);
-  await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.equal(els.capture.disabled,false);
   counts(els,2,2,0,0);
   assert.deepEqual(els.list.children.map(subject).sort(),['First','Second']);
@@ -264,7 +266,7 @@ test('masked, unsupported and discarded tabs replace stale notices without readi
     counts(els,0,0,0,0);
     assert.deepEqual(ctx.permissions,[]);
     ctx.listener({capture:23},{id:chrome.runtime.id});
-    await new Promise(resolve=>setImmediate(resolve));
+    await settle();
     assert.deepEqual(calls,[]);
     chrome.tabs.get=async id=>({id,url:'https://mail.google.com/'});
     await ctx.capture({raw:original('Toolbar')});
@@ -289,21 +291,25 @@ test('capture errors stay local, re-enable the button and never display browser 
   counts(els,0,0,0,0);
 });
 
-test('isolated capture rechecks the exact tab origin and limit before reading a selection',async()=>{
+async function captureScript(url){
   const ctx=await ready();
-  const origin='https://outlook.live.com';
-  authorizedBrowser(ctx,{id:23,url:origin+'/mail/0/'});
+  authorizedBrowser(ctx,{id:23,url});
   let script;
   chrome.scripting.executeScript=async options=>{script=options;return [{result:{}}]};
   await ctx.els.capture.click();
-  const [target,limit,patterns]=JSON.parse(JSON.stringify(script.args));
+  return {func:script.func,args:JSON.parse(JSON.stringify(script.args))};
+}
+
+test('isolated capture rechecks the exact tab origin and limit before reading a selection',async()=>{
+  const origin='https://outlook.live.com';
+  const {func,args:[target,limit,patterns]}=await captureScript(origin+'/mail/0/');
   assert.deepEqual(target,{id:'outlook',origin});
   assert.equal(limit,150000);
   let reads=0;
   const raw=source('Example');
   const location={origin:'https://mail.google.com'};
   const document={getSelection:()=>{reads++;return raw}};
-  const read=vm.runInNewContext('('+script.func.toString()+')',{location,document,TextEncoder});
+  const read=isolatedScript(func,{location,document,TextEncoder});
   for(const next of ['https://example.invalid','https://outlook.office.com','https://mail.google.com']){
     location.origin=next;
     assert.deepEqual({...read(target,limit,patterns)},{});
@@ -326,16 +332,11 @@ test('incomplete selected text gives guidance without adding another message',as
 });
 
 test('isolated Capture and queue validation agree on complete originals',async()=>{
-  const ctx=await ready();
   const origin='https://mail.google.com';
-  authorizedBrowser(ctx,{id:23,url:origin+'/'});
-  let script;
-  chrome.scripting.executeScript=async options=>{script=options;return [{result:{}}]};
-  await ctx.els.capture.click();
-  const args=JSON.parse(JSON.stringify(script.args));
+  const {func,args}=await captureScript(origin+'/');
   let selection;
   const document={getSelection:()=>selection,querySelectorAll:()=>assert.fail('unexpected fallback')};
-  const read=vm.runInNewContext('('+script.func.toString()+')',{location:{origin},document,TextEncoder});
+  const read=isolatedScript(func,{location:{origin},document,TextEncoder});
   for(const field of ['Received','Date','Message-ID','Return-Path']){
     for(const newline of ['\n','\r\n']){
       const text=['From:',' sender@example.invalid',field+':','\tvalue','','Body'].join(newline);

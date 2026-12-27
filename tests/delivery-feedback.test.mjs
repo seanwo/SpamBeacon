@@ -1,14 +1,15 @@
+import {recordRequests} from './helpers/api-mock.mjs';
+import {mockBatchWait} from './helpers/timing.mjs';
 import test from './helpers/test.mjs';
 import {createRow} from '../extension/queue.mjs';
 import {createCard} from '../extension/cards.mjs';
 import {views} from '../extension/views.mjs';
 import assert from 'node:assert/strict';
-import {launch,ready,find,badge,removeButton,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,skipBatchWait} from './helpers/window.mjs';
+import {launch,ready,readyWithOrg,find,badge,removeButton,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,skipBatchWait} from './helpers/window.mjs';
 
 test('queue counters focus the first matching card with its subject and overall status',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   ctx.add('Accepted');
   const accepted=els.list.children[0];
   const failed=addOrg(ctx,'Second step');
@@ -56,11 +57,7 @@ test('only a fully successful summary expires and refresh cannot revive it',asyn
 test('an interrupted batch keeps its dashboard warning through later ingestion feedback',async t=>{
   const ctx=await ready(),{els}=ctx;
   ctx.add('One');ctx.add('Two');
-  const schedule=global.setTimeout;
-  t.mock.method(global,'setTimeout',(fn,ms,...args)=>{
-    if(ms===1000)throw Error('interrupted batch');
-    return schedule(fn,ms,...args);
-  });
+  mockBatchWait(t,()=>{throw Error('interrupted batch')});
   await ctx.send();
   assert.equal(ctx.posts.length,1);
   assert.match(els.notice.textContent,/Interrupted.*Dashboard/);
@@ -121,8 +118,7 @@ test('removing a completed card keeps the remaining rate limit and updates the c
 
 test('each service warning follows only its affected cards',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   ctx.add('Primary only');
   const primary=els.list.children[0];
   const both=addOrg(ctx,'Both');
@@ -145,8 +141,7 @@ test('each service warning follows only its affected cards',async t=>{
 });
 
 test('service rows keep the same badges and information buttons after submission',async()=>{
-  const ctx=await ready();
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg();
   const card=addOrg(ctx,'Aligned statuses');
   const rows=card.children.filter(el=>el.className==='serviceRow');
   assert.equal(rows.length,2);
@@ -167,23 +162,18 @@ test('service rows keep the same badges and information buttons after submission
   });
 });
 
-test('the in-flight service drives the waiting hint and both sending badges',async()=>{
-  const ctx=await ready();
-  await enableOrg(ctx);
+test('the in-flight service drives the waiting hint and both sending badges',async t=>{
+  const ctx=await readyWithOrg();
   const card=addOrg(ctx,'Both');
-  const respond=global.fetch,observed=[];
-  global.fetch=async(url,opts)=>{
-    if(opts.method==='POST'&&opts.body){
-      const {outcome}=orgControls(card);
-      assert.equal(outcome.hidden,false);
-      observed.push([badge(card),outcome.textContent]);
-    }
-    return respond(url,opts);
-  };
+  const observed=recordRequests(t,options=>{
+    if(options.method!=='POST'||!options.body)return;
+    const {outcome}=orgControls(card);
+    return [badge(card),outcome.textContent,outcome.hidden];
+  });
   await ctx.send();
   assert.deepEqual(observed,[
-    ['Spamhaus · Sending…','Waiting for Spamhaus'],
-    ['Spamhaus · Submitted','Sending…']
+    ['Spamhaus · Sending…','Waiting for Spamhaus',false],
+    ['Spamhaus · Submitted','Sending…',false]
   ]);
   assertOrgOutcome(card,'Submitted');
 });
@@ -266,8 +256,7 @@ test('rebuilding a card preserves the original, input history, receipt and retry
 test('deselecting the last paused operation clears only its service warning',async t=>{
   skipBatchWait(t);
   for(const inline of [true,false]){
-    const ctx=await ready(),{els}=ctx;
-    await enableOrg(ctx);
+    const ctx=await readyWithOrg(),{els}=ctx;
     const waiting=addOrg(ctx,'Waiting');
     const attempted=addOrg(ctx,'Attempted');
     ctx.answers.push(200,429);
@@ -293,8 +282,7 @@ test('deselecting the last paused operation clears only its service warning',asy
 
 test('a rejected primary message cannot retain a deselected secondary warning',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const remaining=addOrg(ctx,'Rejected');
   const attempted=addOrg(ctx,'Uncertain');
   ctx.answers.push(200,400);
@@ -335,15 +323,27 @@ test('card diagnostics stay local, toggle accessibly, and clear on successful re
   assert.equal(details.textContent,'');
 });
 
-test('uncertainty on both services keeps the dashboard warning visible above expandable diagnostics',async t=>{
+async function sendWithBothServicesPaused(t,hausStatus,orgStatus){
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg();
   ctx.add('Primary');
   addOrg(ctx,'Both');
-  ctx.answers.push(200,500);
-  ctx.orgAnswers.push(503);
+  ctx.answers.push(200,hausStatus);
+  ctx.orgAnswers.push(orgStatus);
   await ctx.send();
+  return ctx;
+}
+
+test('rate limits on both services direct users to details before retrying',async t=>{
+  const {els}=await sendWithBothServicesPaused(t,429,429);
+  assert.equal(els.notice.textContent,'2 issues · Review details before retrying.');
+  els.noticeToggle.click();
+  assert.equal(els.noticeDetails.hidden,false);
+  assert.match(els.noticeDetails.textContent,/Spamhaus · Rate limited.*HTTP 429.*\nSpam\.org · Rate limited.*HTTP 429/);
+});
+
+test('uncertainty on both services keeps the dashboard warning visible above expandable diagnostics',async t=>{
+  const ctx=await sendWithBothServicesPaused(t,500,503),{els}=ctx;
   const summary='2 issues · Check both dashboards before retrying.';
   assert.equal(els.notice.textContent,summary);
   assert.equal(els.noticeDetails.hidden,true);

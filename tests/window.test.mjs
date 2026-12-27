@@ -1,3 +1,4 @@
+import {browserEvent} from './helpers/browser-mock.mjs';
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -159,11 +160,14 @@ function spamCopControls(card){
 
 test('SpamCop controls work without API key or terms and stay independent of Spamhaus',async()=>{
   const ctx=await launch(),{els}=ctx;
-  const listeners=new Set(), sources=[];
-  const event={addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f)};
+  const onRemoved=browserEvent(),onUpdated=browserEvent(),sources=[];
+  function assertListeners(count){
+    assert.equal(onRemoved.listeners.size,count);
+    assert.equal(onUpdated.listeners.size,count);
+  }
   const tab={id:12,windowId:2,status:'complete',url:'https://www.spamcop.net/'};
   chrome.windows={getLastFocused:async()=>({type:'normal',id:2}),update:async()=>{}};
-  chrome.tabs={create:async()=>tab,update:async()=>{},get:async()=>tab,onRemoved:event,onUpdated:event};
+  chrome.tabs={create:async()=>tab,update:async()=>{},get:async()=>tab,onRemoved,onUpdated};
   chrome.scripting={executeScript:async ({args})=>{
     if(args)sources.push(args[0]);
     return [{documentId:'example',frameId:0,result:args?'filled':'ready'}];
@@ -213,15 +217,15 @@ test('SpamCop controls work without API key or terms and stay independent of Spa
   assert.equal(badge(card),'Spamhaus · Submitted');
   await button.click();
   assert.deepEqual(sources,[original]);
-  assert.equal(listeners.size,2);
+  assertListeners(1);
   removeButton(card).click();
-  assert.equal(listeners.size,0);
+  assertListeners(0);
   ctx.add('Next');
   await spamCopControls(els.list.children[0]).button.click();
   els.clear.click();
   assert.equal(els.clearDialog.open,true);
   els.clearConfirm.click();
-  assert.equal(listeners.size,0);
+  assertListeners(0);
 });
 
 test('large SpamCop source remains eligible for Spamhaus',async()=>{

@@ -1,6 +1,6 @@
 import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
-import {source,ready,badge,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,skipBatchWait} from './helpers/window.mjs';
+import {source,ready,readyWithOrg,badge,counts,orgControls,checkbox,assertOrgOutcome,original,addOrg,enableOrg,recheckOrg,skipBatchWait} from './helpers/window.mjs';
 
 test('Spamhaus rate limits pause remaining sends and retries skip successes',async t=>{
   skipBatchWait(t);
@@ -22,8 +22,7 @@ test('Spamhaus rate limits pause remaining sends and retries skip successes',asy
 });
 
 test('a blank Spamhaus receipt pauses delivery without unlocking Spam.org',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   addOrg(ctx,'Blank receipt');
   const respond=global.fetch;
   global.fetch=async(url,opts)=>url.endsWith('/add/email')?Response.json({id:'  \t '}):respond(url,opts);
@@ -34,8 +33,7 @@ test('a blank Spamhaus receipt pauses delivery without unlocking Spam.org',async
 });
 
 test('Spamhaus failure gates Spam.org, 208 permits the selected second step, retries never repeat either success',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const card=addOrg(ctx,'A');
   ctx.answers.push(400,208);
   await ctx.send(false);
@@ -57,7 +55,7 @@ test('Spamhaus failure gates Spam.org, 208 permits the selected second step, ret
   assert.equal(els.send.textContent,'Submit Reports');
   await ctx.send();
   assert.equal(els.reasons.textContent,'Spam.org — Not Subscribed');
-  assert.equal(ctx.checks,4); // Settings, two submissions, and the Spam.org-only retry.
+  assert.equal(ctx.checks,3); // Two submissions and the Spam.org-only retry.
   assert.equal(ctx.categoryLookups,2);
   assert.equal(ctx.posts.length,2);
   assert.deepEqual(ctx.orgPosts,Array(2).fill({body:original('A'),auth:'Bearer org-only'}));
@@ -66,8 +64,7 @@ test('Spamhaus failure gates Spam.org, 208 permits the selected second step, ret
 });
 
 test('restoring a paused report requires confirmation and only retries Spam.org',async()=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const card=addOrg(ctx,'Paused');
   ctx.orgAnswers.push(429);
   await ctx.send();
@@ -78,7 +75,7 @@ test('restoring a paused report requires confirmation and only retries Spam.org'
   assertOrgOutcome(card,'Paused');
   assert.equal(els.send.textContent,'Review Settings');
   els.send.click();
-  els.orgKey.value='restored';els.orgKey.oninput();
+  els.orgKey.value=ctx.state.expectedKeys.org='restored';els.orgKey.oninput();
   await els.orgSave.click();
   els.done.click();
   assertOrgOutcome(card,'Failed');
@@ -100,8 +97,7 @@ test('restoring a paused report requires confirmation and only retries Spam.org'
 
 test('confirmation names both dashboards when both services have retries',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   ctx.add('Spamhaus failure');
   addOrg(ctx,'Spam.org failure');
   ctx.answers.push(200,400);
@@ -114,8 +110,7 @@ test('confirmation names both dashboards when both services have retries',async 
 
 test('paused retries survive key removal, new reports, restoring access and a mixed batch',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const first=addOrg(ctx,'First');
   ctx.orgAnswers.push(429);
   await ctx.send();
@@ -153,14 +148,13 @@ test('paused retries survive key removal, new reports, restoring access and a mi
 });
 
 test('a new Spamhaus lookup failure cannot block previously accepted Spam.org retries',async t=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   addOrg(ctx,'Accepted');
   ctx.orgAnswers.push(400);
   await ctx.send();
   addOrg(ctx,'New');
   ctx.lookupStatus=503;
-  const timers=t.mock.method(global,'setTimeout',fn=>fn());
+  const timers=skipBatchWait(t);
   await ctx.send();
   assert.equal(timers.mock.callCount(),0);
   assert.equal(els.progress.max,1);
@@ -176,8 +170,7 @@ test('a new Spamhaus lookup failure cannot block previously accepted Spam.org re
 
 test('Spam.org rate limit leaves later second steps pending while Spamhaus continues',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const later=addOrg(ctx,'Later');
   addOrg(ctx,'First');
   ctx.orgAnswers.push(429);
@@ -194,8 +187,7 @@ test('Spam.org rate limit leaves later second steps pending while Spamhaus conti
 
 test('one bad original waits while an unrelated message completes both steps',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   addOrg(ctx,'Good');
   const rejected=addOrg(ctx,'Bad');
   ctx.answers.push(400);
@@ -211,11 +203,10 @@ test('one bad original waits while an unrelated message completes both steps',as
 });
 
 test('a denied key check skips every blocked dual-service row without progress or delays',async t=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   for(const name of ['One','Two','Three'])addOrg(ctx,name);
   ctx.denied=true;
-  const timers=t.mock.method(global,'setTimeout',fn=>fn());
+  const timers=skipBatchWait(t);
   await ctx.send();
   assert.equal(timers.mock.callCount(),0);
   assert.equal(els.progress.hidden,true);
@@ -226,15 +217,14 @@ test('a denied key check skips every blocked dual-service row without progress o
 });
 
 test('mid-batch pause skips blocked rows and spaces only the independently eligible retry',async t=>{
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   addOrg(ctx,'Retry');
   ctx.orgAnswers.push(400);
   await ctx.send();
   addOrg(ctx,'Skipped');
   addOrg(ctx,'Rate limited');
   ctx.answers.push(429);
-  const timers=t.mock.method(global,'setTimeout',fn=>fn());
+  const timers=skipBatchWait(t);
   await ctx.send();
   assert.deepEqual(timers.mock.calls.map(call=>call.arguments[1]),[1000]);
   assert.equal(els.progress.value,2);
@@ -247,8 +237,7 @@ test('mid-batch pause skips blocked rows and spaces only the independently eligi
 test('malformed Spamhaus statuses pause later messages and never unlock Spam.org',async t=>{
   skipBatchWait(t);
   for(const receipt of [{status:[208]},{status:'bad',id:'receipt'}]){
-    const ctx=await ready();
-    await enableOrg(ctx);
+    const ctx=await readyWithOrg();
     addOrg(ctx,'Waiting');
     addOrg(ctx,'Malformed');
     let attempts=0;
@@ -268,9 +257,7 @@ test('malformed Spamhaus statuses pause later messages and never unlock Spam.org
 
 test('one empty Spam.org check protects a mixed batch and each confirmed retry',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
-  ctx.orgChecks.length=0;
+  const ctx=await readyWithOrg(),{els}=ctx;
   ctx.add('Spamhaus alone');
   await ctx.send();
   assert.deepEqual(ctx.orgChecks,[]);
@@ -294,10 +281,8 @@ test('one empty Spam.org check protects a mixed batch and each confirmed retry',
   assert.equal(document.activeElement,els.orgCheck);
   els.done.click();
   assert.equal(els.send.textContent,'Review Settings');
-  ctx.orgCheckStatus=0;
   els.send.click();
-  await els.orgCheck.click();
-  els.done.click();
+  await recheckOrg(ctx);
   assert.equal(checkbox(first).checked,true);
   assert.equal(els.notice.textContent,'');
   ctx.orgChecks.length=0;
@@ -312,8 +297,7 @@ test('one empty Spam.org check protects a mixed batch and each confirmed retry',
 
 for(const status of [401,503]){
   test('Spam.org selection survives HTTP '+status+' followed by a denied recheck and recovery',async()=>{
-    const ctx=await ready(),{els}=ctx;
-    await enableOrg(ctx);
+    const ctx=await readyWithOrg(),{els}=ctx;
     const card=addOrg(ctx,'Recovery');
     ctx.orgCheckStatus=status;
     await ctx.send();
@@ -324,9 +308,7 @@ for(const status of [401,503]){
     assert.equal(checkbox(card).checked,true);
     assert.equal(els.send.textContent,'Review Settings');
     els.send.click();
-    ctx.orgCheckStatus=0;
-    await els.orgCheck.click();
-    els.done.click();
+    await recheckOrg(ctx);
     assert.equal(checkbox(card).checked,true);
     await ctx.send(false);
     assert.equal(els.orgTotal.textContent,'1');
@@ -341,8 +323,7 @@ for(const status of [401,503]){
 
 test('inconclusive Spam.org checks leave reports retryable and the saved key intact',async()=>{
   for(const status of [400,429,503]){
-    const ctx=await ready(),{els}=ctx;
-    await enableOrg(ctx);
+    const ctx=await readyWithOrg(),{els}=ctx;
     addOrg(ctx,'Waiting');
     ctx.orgCheckStatus=status;
     await ctx.send();
@@ -372,8 +353,7 @@ test('inconclusive Spam.org checks leave reports retryable and the saved key int
 
 test('a rejected Spam.org check blocks Spamhaus-only rows until the complaint is withdrawn',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   ctx.add('Primary only');
   const card=addOrg(ctx,'Selected');
   ctx.orgCheckStatus=403;
@@ -398,8 +378,7 @@ test('a rejected Spam.org check blocks Spamhaus-only rows until the complaint is
 
 test('a failed Spam.org retry check preserves the accepted Spamhaus report and stops new work',async t=>{
   skipBatchWait(t);
-  const ctx=await ready(),{els}=ctx;
-  await enableOrg(ctx);
+  const ctx=await readyWithOrg(),{els}=ctx;
   const card=addOrg(ctx,'Retry');
   ctx.orgAnswers.push(400);
   await ctx.send();
@@ -412,9 +391,7 @@ test('a failed Spam.org retry check preserves the accepted Spamhaus report and s
   assertOrgOutcome(card,'Paused');
   assert.equal(els.send.textContent,'Review Settings');
   els.send.click();
-  ctx.orgCheckStatus=0;
-  await els.orgCheck.click();
-  els.done.click();
+  await recheckOrg(ctx);
   await ctx.send();
   assert.equal(ctx.posts.length,2);
   assert.equal(ctx.orgPosts.length,2);
