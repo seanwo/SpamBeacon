@@ -114,6 +114,7 @@ test('masked tab disables full grants, allows partial Outlook and skips the choo
   document.onkeydown({key:'Escape'});
   state.grants.add('https://outlook.office.com/*');
   state.grants.add('https://outlook.office365.com/*');
+  state.grants.add('https://outlook.cloud.microsoft/*');
   await els.capture.click();
   assert.deepEqual(els.accessButtons.children.map(b=>b.disabled),[true,true,false]);
   state.grants.add('https://*.mail.yahoo.com/*');

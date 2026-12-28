@@ -93,14 +93,16 @@ test('toolbar, Capture and injected source reader agree on supported webmail ori
     windows:{create:async win=>launches.push(win.url)}
   });
   const supported=['https://mail.google.com','https://outlook.live.com',
-    'https://outlook.office.com','https://outlook.office365.com','https://mail.yahoo.com'];
+    'https://outlook.office.com','https://outlook.office365.com','https://outlook.cloud.microsoft','https://mail.yahoo.com'];
+  const unsupportedOutlook=['http://outlook.cloud.microsoft','https://outlook.cloud.microsoft:8443',
+    'https://outlook.cloud.microsoft.invalid','https://sub.outlook.cloud.microsoft','https://login.microsoftonline.com'];
   const raw=source('Example');
   const beforeCapture=authorizedBrowser(ctx,{id:23,url:'https://outlook.live.com/mail/0/'});
   ctx.els.keyToggle.click();
   ctx.els.done.click();
   assert.deepEqual(beforeCapture,[]);
   document.getSelection=()=>raw;
-  for(const origin of [...supported,'http://mail.yahoo.com','https://mail.yahoo.com.invalid','http://mail.google.com','https://outlook.live.com.invalid','https://mail.proton.me','https://www.icloud.com','https://icloud.com','https://example.invalid']){
+  for(const origin of [...supported,...unsupportedOutlook,'http://mail.yahoo.com','https://mail.yahoo.com.invalid','http://mail.google.com','https://outlook.live.com.invalid','https://mail.proton.me','https://www.icloud.com','https://icloud.com','https://example.invalid']){
     const allowed=supported.includes(origin);
     const tab={id:23,url:origin+'/'};
     click(tab);

@@ -619,7 +619,7 @@ test('webmail grants follow the browser across reopen, provider changes, and rev
   }
   assert.deepEqual(ctx.permissions,[
     {origins:['https://mail.google.com/*']},
-    {origins:['https://outlook.live.com/*','https://outlook.office.com/*','https://outlook.office365.com/*']}
+    {origins:['https://outlook.live.com/*','https://outlook.office.com/*','https://outlook.office365.com/*','https://outlook.cloud.microsoft/*']}
   ]);
   assert.deepEqual(ctx.posts,[]);
   const next=await launch(ctx.state);

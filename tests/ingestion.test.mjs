@@ -2,6 +2,25 @@ import test from './helpers/test.mjs';
 import assert from 'node:assert/strict';
 import {launch,source,ready,counts,original} from './helpers/window.mjs';
 
+test('Shift+Tab from the paste box returns to its toggle without closing the panel',async()=>{
+  const {els}=await ready();
+  els.pasteToggle.click();
+  const unexpected=()=>assert.fail('intercepted a normal keystroke');
+  els.paste.onkeydown({key:'Tab',preventDefault:unexpected});
+  els.paste.onkeydown({key:'V',shiftKey:true,metaKey:true,preventDefault:unexpected});
+  els.paste.onkeydown({key:'Tab',shiftKey:true,ctrlKey:true,preventDefault:unexpected});
+  assert.equal(document.activeElement,els.paste);
+  let prevented=false;
+  els.paste.onkeydown({key:'Tab',shiftKey:true,preventDefault(){prevented=true}});
+  assert.equal(prevented,true);
+  assert.equal(document.activeElement,els.pasteToggle);
+  assert.equal(els.pastePanel.hidden,false);
+  assert.equal(els.pasteToggle.attributes['aria-expanded'],'true');
+  els.pasteToggle.click();
+  assert.equal(els.pastePanel.hidden,true);
+  assert.equal(document.activeElement,els.pasteToggle);
+});
+
 test('paste box accepts one complete original per paste, closes and never submits',async()=>{
   const ctx=await ready(),{els}=ctx;
   assert.equal(els.add,undefined);

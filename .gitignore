@@ -10,4 +10,6 @@
 *.pem
 node_modules/
 
-/docs/CHROME-WEB-STORE.md
+# Local Codex instructions and session journal
+/AGENTS.md
+/SESSION.md

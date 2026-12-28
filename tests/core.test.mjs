@@ -109,6 +109,14 @@ test('Outlook ignores editable dialogs and hidden frames, and reads visible sour
  assert.deepEqual(simulateSource({nodes:[box]}),{raw});
 });
 
+test('Microsoft 365 cloud Outlook reads a full source dialog and rejects headers alone',()=>{
+ const origin='https://outlook.cloud.microsoft';
+ const box={tagName:'TEXTAREA',getClientRects:()=>[1],value:raw};
+ assert.equal(simulateSource({origin,nodes:[box]}).raw,raw);
+ box.value=raw.split('\r\n\r\n')[0];
+ assert.deepEqual(simulateSource({origin,nodes:[box]}),{headersOnly:true});
+});
+
 test('an incomplete selection never falls through to a different visible original',()=>{
  const nodes=[{getClientRects:()=>[1],textContent:raw}];
  for(const selection of ['Date: today\nSubject: Missing sender\n\nBody','From: a\nDate: today\n\n  ']){

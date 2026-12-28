@@ -1,6 +1,6 @@
 # SpamBeacon Privacy Policy
 
-*Last updated December 26, 2026*
+*Last updated December 28, 2026*
 
 SpamBeacon helps you review and report unwanted email. It runs locally in your browser. The extension does not send your emails or API keys to the developer. It contains no advertising, analytics, or tracking and does not sell user data.
 
@@ -12,7 +12,7 @@ Original emails may contain sensitive information, including medical, financial,
 
 Clicking the toolbar icon gives SpamBeacon temporary access to the active tab. Ongoing webmail access is optional and off by default on a fresh install. The **Capture** button requires ongoing access for the selected provider. You can enable it when using **Capture** or manage it in **Settings → Webmail access**. Uncheck a provider to revoke ongoing access. Paste and import require no webmail access.
 
-An ongoing grant allows the extension to read and change site data across the selected provider’s sites, including your inbox. Gmail covers `mail.google.com`. Outlook covers `outlook.live.com`, `outlook.office.com`, and `outlook.office365.com` together. Yahoo Mail covers `mail.yahoo.com` and its subdomains. On those subdomains, SpamBeacon checks for message source only on recognized raw-message URLs.
+An ongoing grant allows the extension to read and change site data across the selected provider’s sites, including your inbox. Gmail covers `mail.google.com`. Outlook requests `outlook.live.com`, `outlook.office.com`, `outlook.office365.com`, and `outlook.cloud.microsoft` together. Yahoo Mail covers `mail.yahoo.com` and its subdomains. On those subdomains, SpamBeacon checks for message source only on recognized raw-message URLs.
 
 SpamBeacon checks the active tab for visible or selected original message source only when you click the toolbar icon or **Capture**. If you approve access during Capture, it checks that the same tab is still active and matches the selected provider before reading the source. It does not monitor your inbox in the background, request your mailbox password, or modify your messages.
 

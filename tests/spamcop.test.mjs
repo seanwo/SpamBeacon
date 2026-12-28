@@ -232,7 +232,7 @@ test('only Spamhaus is required and SpamCop requests both sites on explicit prep
   assert.deepEqual(manifest.host_permissions,['https://submit.spamhaus.org/*']);
   assert.deepEqual(manifest.optional_host_permissions,['https://api.spam.org/*',home+'*',
     'https://members.spamcop.net/*','https://mail.google.com/*','https://outlook.live.com/*',
-    'https://outlook.office.com/*','https://outlook.office365.com/*','https://*.mail.yahoo.com/*']);
+    'https://outlook.office.com/*','https://outlook.office365.com/*','https://outlook.cloud.microsoft/*','https://*.mail.yahoo.com/*']);
   assert.equal(manifest.optional_permissions,undefined);
   assert.equal(b.accessChecks.length,0);
   await c.open();

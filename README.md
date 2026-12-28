@@ -170,7 +170,7 @@ Ongoing webmail access is optional. If you enable it, the browser grants permiss
 | `api.spam.org` | Optional access to check the Spam.org key and submit selected complaints. |
 | `www.spamcop.net` and `members.spamcop.net` | Optional access to prefill SpamCop forms on either site. |
 | `mail.google.com` | Optional Gmail capture access. |
-| `outlook.live.com`, `outlook.office.com`, and `outlook.office365.com` | Optional Outlook capture access (all three sites together). |
+| `outlook.live.com`, `outlook.office.com`, `outlook.office365.com`, and `outlook.cloud.microsoft` | Optional Outlook capture access (all four sites requested together). |
 | `*.mail.yahoo.com` | Optional access to Yahoo Mail and its subdomains, where **View raw message** can open. |
 
 ## Reporting issues

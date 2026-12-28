@@ -5,7 +5,7 @@ export const webmailProviders=[
   {id:'gmail',name:'Gmail',origins:['https://mail.google.com']},
   {id:'icloud',name:'iCloud Mail',origins:[]}, // File import only.
   {id:'outlook',name:'Outlook.com (Hotmail)',origins:[
-    'https://outlook.live.com','https://outlook.office.com','https://outlook.office365.com'
+    'https://outlook.live.com','https://outlook.office.com','https://outlook.office365.com','https://outlook.cloud.microsoft'
   ]},
   {id:'yahoo',name:'Yahoo Mail',origins:['https://*.'+yahooHost]},
   {id:'proton',name:'Proton Mail',origins:[]} // File import only.
