@@ -12,7 +12,7 @@ Capture, paste, or import suspicious emails, review them, and submit reports to 
 
 <p align="center">
   <img src="docs/images/main.screenshot.webp" width="48%" alt="SpamBeacon review queue with one pending Spamhaus report and optional Spam.org and SpamCop controls">
-  <img src="docs/images/settings.screenshot.webp" width="48%" alt="SpamBeacon settings with Spamhaus and Spam.org API key controls and optional webmail access enabled for Gmail and Outlook.com, with Yahoo Mail unchecked">
+  <img src="docs/images/settings.screenshot.webp" width="48%" alt="SpamBeacon settings with Spamhaus and Spam.org API key controls and optional webmail access enabled for Gmail, Outlook.com, and Yahoo Mail">
 </p>
 
 ### Supported reporting services
