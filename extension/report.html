@@ -101,33 +101,33 @@
       </button>
       <button class="info" id="captureInfo" aria-label="Capture instructions"><svg aria-hidden="true"><use href="#information"/></svg></button>
     </div>
-    <div class="tool">
+    <div class="tool" id="pasteGroup">
       <button id="pasteToggle" aria-controls="pastePanel" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v17h14V5h-3M8 12h8M8 16h6"/><rect x="8" y="2" width="8" height="5" rx="1"/></svg>
         Paste source <svg class="chevron" aria-hidden="true"><use href="#chevron"/></svg>
       </button>
-      <button class="info" id="pasteInfo" aria-label="Paste instructions"><svg aria-hidden="true"><use href="#information"/></svg></button>
     </div>
-    <div class="tool">
+    <section class="panel expand" id="pastePanel" hidden>
+      <label for="paste">Paste the complete original message source</label>
+      <textarea id="paste" rows="1" autocomplete="off" spellcheck="false" placeholder="Right-click → Paste, ⌘V (macOS) or Ctrl+V (Windows/Linux)"></textarea>
+    </section>
+    <button class="info" id="pasteInfo" aria-label="Paste instructions"><svg aria-hidden="true"><use href="#information"/></svg></button>
+    <div class="tool" id="fileGroup">
       <button id="fileToggle" aria-controls="filePanel" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v5h16v-5M12 16V3M6 9l6-6 6 6"/></svg>
         Import .eml <svg class="chevron" aria-hidden="true"><use href="#chevron"/></svg>
       </button>
-      <button class="info" id="fileInfo" aria-label="Import instructions"><svg aria-hidden="true"><use href="#information"/></svg></button>
     </div>
+    <section class="panel expand" id="filePanel" hidden>
+      <div id="drop">
+        <strong>Drop one or more .eml files here</strong>
+        <input hidden type="file" multiple accept=".eml" id="files">
+        <button id="choose">Choose files</button>
+      </div>
+      <small>Maximum size: <span id="fileLimit"></span> per message.</small>
+    </section>
+    <button class="info" id="fileInfo" aria-label="Import instructions"><svg aria-hidden="true"><use href="#information"/></svg></button>
   </div>
-  <section class="panel expand" id="pastePanel" hidden>
-    <label for="paste">Paste the complete original message source</label>
-    <textarea id="paste" rows="1" autocomplete="off" spellcheck="false" placeholder="Right-click → Paste, ⌘V (macOS) or Ctrl+V (Windows/Linux)"></textarea>
-  </section>
-  <section class="panel expand" id="filePanel" hidden>
-    <div id="drop">
-      <strong>Drop one or more .eml files here</strong>
-      <input hidden type="file" multiple accept=".eml" id="files">
-      <button id="choose">Choose files</button>
-    </div>
-    <small>Maximum size: <span id="fileLimit"></span> per message.</small>
-  </section>
   <div class="noticeBar">
     <svg aria-hidden="true"><use id="noticeIcon" href="#information"/></svg>
     <div class="noticeText">

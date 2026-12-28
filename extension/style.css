@@ -99,8 +99,14 @@ header svg{width:15px;height:15px;stroke:#74e9c7}
 #help .unsupported b,#help .unsupported::marker{color:inherit}
 
 /* Capture, paste, import and information panels */
-.tools{display:grid;grid-template-columns:1fr 1.08fr 1.15fr;gap:8px}
-.tool{display:flex;align-items:center;background:white;border:1px solid #c3d1d7;border-radius:8px;min-width:0;padding:0 6px;height:41px}
+/* Keep each panel after its toggle in the tab order, below the tools on screen. */
+.tools{--inset:6px;display:grid;grid-template-columns:1fr 1.08fr 1.15fr;grid-template-areas:"capture paste file";column-gap:8px}
+#captureGroup{grid-area:capture}
+#pasteGroup,#pasteInfo{grid-area:paste}
+#fileGroup,#fileInfo{grid-area:file}
+.tools>.info{place-self:center end;margin-right:calc(var(--inset) + 1px)}
+#pasteGroup,#fileGroup{padding-right:calc(var(--inset) + 20px)}
+.tool{display:flex;align-items:center;background:white;border:1px solid #c3d1d7;border-radius:8px;min-width:0;padding:0 var(--inset);height:41px}
 .tool>button:first-child{border:0;background:none;flex:1;padding:0 2px;height:100%;white-space:nowrap;font-size:12.5px}
 .tool:has(>button:first-child:hover:enabled){background:#e9f5f1;border-color:#72b1a3}
 .info{padding:2px;border:0;border-radius:50%;background:none;color:#497f79;flex:none}
@@ -119,7 +125,7 @@ header svg{width:15px;height:15px;stroke:#74e9c7}
 #dismissInfo{position:absolute;top:8px;right:9px;font-size:20px;font-weight:400;width:26px;height:26px;color:#59717c}
 #guide{margin-top:12px;border-top:1px solid #d9e3e6;border-radius:0;padding-top:11px;width:100%;justify-content:flex-start}
 .tip{background:#edf8f5;border-left:3px solid #4ca994;border-radius:4px;padding:10px 12px;margin-top:13px;color:#246359;font-size:12px}
-.expand{margin:10px 0 0;max-height:32vh;overflow:auto;padding:12px}
+.expand{grid-column:1/-1;margin:10px 0 0;max-height:32vh;overflow:auto;padding:12px}
 #paste{resize:none;font:12px/1.5 monospace}
 #drop{border:1px dashed #67a797;background:#edf9f5;border-radius:10px;text-align:center;padding:17px;margin-bottom:9px}
 #drop strong{display:block;margin-bottom:12px}
@@ -251,8 +257,7 @@ dialog thead{background:#f0f5f6;font-size:12px}
 /* Responsive layout and motion */
 @media(max-width:465px){
  main,#help,#settings{padding:12px}
- .tools{gap:5px}
- .tool{padding:0 3px}
+ .tools{--inset:3px;column-gap:5px}
  .tool>button:first-child{font-size:11.5px;gap:3px}
  .tool>button:first-child svg:first-child{display:none}
  .badge{font-size:10.5px;padding:3px 5px}
@@ -273,7 +278,8 @@ dialog thead{background:#f0f5f6;font-size:12px}
  .tool>button:first-child .chevron{width:11px}
 }
 @media(max-width:320px){
- .tools{grid-template-columns:1fr}
+ .tools{grid-template-columns:1fr;grid-template-areas:"capture" "paste" "file";row-gap:5px}
+ .expand{margin-top:5px}
  .tool{height:34px}
 }
 @media(prefers-reduced-motion:reduce){.chevron{transition:none}}

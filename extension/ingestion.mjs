@@ -36,12 +36,6 @@ export function ingestionControls($,{ui,add,messages,onImportChange}){
     }
   }
   $('pasteToggle').onclick = () => $('pastePanel').hidden?pastePanel(true):closePaste();
-  $('paste').onkeydown=e=>{
-    // The panel follows the whole toolbar in the tab order.
-    if(e.key!=='Tab'||!e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return;
-    e.preventDefault();
-    $('pasteToggle').focus();
-  };
   $('fileToggle').onclick = () => {
     pastePanel(false);
     panel('fileToggle','filePanel',$('filePanel').hidden);
