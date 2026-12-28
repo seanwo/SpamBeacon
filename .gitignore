@@ -9,3 +9,5 @@
 *.key
 *.pem
 node_modules/
+
+/docs/CHROME-WEB-STORE.md
