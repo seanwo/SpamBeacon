@@ -1,6 +1,8 @@
 # SpamBeacon demos
 
-From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Omit the scenario to run setup. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+See the [marketing style guide](marketing/README.md) for shared colors, typography, and layouts.
+
+From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `spamcop` for the separate manual reporting flow. Omit the scenario to run setup. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
 
 ## API key setup
 
@@ -57,6 +59,16 @@ Run `node demo/start.mjs proton` manually, add `--auto` for playback, or use `--
 5. Review the original, optionally select Spam.org, then submit and confirm the simulated reports.
 
 Both macOS file dialogs are simulated. Save writes only the fictional message inside the temporary demo extension. Open passes that file to the extension’s regular import handler. The demo leaves your Downloads folder untouched and removes the export when it exits.
+
+## SpamCop
+
+Run `node demo/start.mjs spamcop` and click the pinned **SpamBeacon Demo** icon. With `--auto` or `--record`, playback starts with the review window already open over the setup background. Recordings start at `demo/recordings/spamcop-001.mov`.
+
+1. Click **Prepare SpamCop** on the queued Bonus Desk message.
+2. In the prefilled tab, click **Process Spam** and wait seven seconds.
+3. Check the message and recipient. Click **Send Spam Report(s) Now** to see the simulated receipt and cleared form.
+
+The bundled page simulates a signed-in account. It uses only the fictional message, never reads credentials, and sends nothing. On the real site you must sign in, review the recipients, and send the report yourself. The SpamBeacon API queue stays separate.
 
 ## Playback and recording
 

@@ -1,0 +1,62 @@
+/* Apply to the marketing canvas only. Keep captured extension UI independent. */
+.sb-art{
+  --sb-navy:#112f3b;
+  --sb-teal:#00695c;
+  --sb-mint:#65e4bf;
+  --sb-orange:#ff812a;
+  --sb-sage:#a8c9c5;
+  --sb-white:#fff;
+  --sb-mist:#b7ced6;
+  --sb-ink:#153440;
+  --sb-paper:#f5f7f8;
+  --sb-primary:var(--sb-white);
+  --sb-secondary:var(--sb-mist);
+  --sb-accent:var(--sb-mint);
+  box-sizing:border-box;
+  background:var(--sb-navy);
+  color:var(--sb-primary);
+  font:500 var(--sb-body,28px)/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.sb-art.sb-light{
+  background:var(--sb-paper);
+  --sb-primary:var(--sb-ink);
+  --sb-secondary:var(--sb-ink);
+  --sb-accent:var(--sb-teal);
+}
+.sb-art .sb-headline{
+  margin:0;
+  font-size:var(--sb-title,64px);
+  font-weight:700;
+  line-height:1.06;
+  letter-spacing:-.03em;
+  text-wrap:balance;
+}
+.sb-art .sb-copy{margin:24px 0 0;color:var(--sb-secondary)}
+.sb-art .sb-accent{color:var(--sb-accent)}
+.sb-art.sb-store{
+  display:grid;
+  width:1280px;
+  height:800px;
+  padding:40px 64px;
+  grid-template-columns:minmax(0,1fr) 484px;
+  gap:48px;
+  align-items:center;
+}
+.sb-store .sb-window{
+  display:block;
+  justify-self:center;
+  max-width:100%;
+  max-height:720px;
+  width:auto;
+  height:auto;
+}
+.sb-art.sb-title-card{
+  --sb-title:96px;
+  --sb-body:40px;
+  width:1920px;
+  height:1080px;
+  display:grid;
+  place-content:center;
+  padding:108px 192px;
+  text-align:center;
+}

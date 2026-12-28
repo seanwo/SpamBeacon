@@ -54,7 +54,9 @@ export function connect(browser){
       if(exceptionDetails)throw Error(exceptionDetails.exception?.description||exceptionDetails.text);
       return result.value;
     }
-    await until(()=>evaluate("document.readyState==='complete'"),'page load');
+    // A newly created target can still have a completed blank document.
+    await until(()=>evaluate(`location.href.split('#')[0]===${JSON.stringify(url)} &&
+      document.readyState==='complete'`),'page load');
     async function setBounds(bounds){
       const {windowId}=await send('Browser.getWindowForTarget',{targetId});
       await send('Browser.setWindowBounds',{windowId,bounds});

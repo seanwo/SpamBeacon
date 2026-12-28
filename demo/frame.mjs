@@ -33,11 +33,3 @@ export async function recordingFrame(inbox){
   console.log('Recording frame',frame);
   return frame;
 }
-
-export async function centerReview(review,frame){
-  const {width,height}=await review.evaluate('({width:outerWidth,height:outerHeight})');
-  const left=frame.left+Math.round((frame.width-width)/2);
-  const top=frame.top+Math.max(0,Math.round((frame.height-height)/2));
-  await review.setBounds({left,top});
-  console.log('Review window',await review.evaluate('[outerWidth,outerHeight,screenX,screenY]'));
-}

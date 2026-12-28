@@ -1,0 +1,27 @@
+body{margin:0;background:#e1e1e1;color:#000;font:16px/1.2 Verdana,sans-serif}
+header{height:78px;position:relative;background:#3d6095;color:white;border-bottom:1px solid #111}
+.logo{position:absolute;top:6px;left:17px;font:900 26px Arial,sans-serif;transform:scaleX(1.55);transform-origin:left}
+.account{text-align:right;padding:0 6px;line-height:27px}
+.account b{font-size:14px}
+small{background:#fff;color:black;font:bold 11px Arial;border:1px solid #111;padding:0 2px}
+b small{background:#305080;color:white}
+nav{position:absolute;bottom:0;left:10px;display:flex;gap:5px}
+nav span{background:#4b4b4b;border:1px solid white;border-bottom:none;padding:3px 7px 0;font:14px/17px Verdana,sans-serif}
+main{background:white;border:solid #000;border-width:0 1px 1px;padding:16px}
+p{margin:0 0 16px}
+#review p{margin-top:16px}
+#review p:first-child{margin-top:0}
+u,summary,.link{color:blue;text-decoration:underline}
+.visited{color:#551a8b}
+strong{color:#680030}
+textarea{display:block;font:13px/15px monospace;max-width:95%;padding:2px}
+button{font:16px Arial,sans-serif;cursor:pointer}
+.link{font:inherit;background:none;border:0;padding:0}
+hr{margin:16px 0;border:0;border-top:1px solid gray}
+pre{font:13px/15px monospace;margin:0;white-space:pre-wrap}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+#delay{text-align:center;padding:16px 0}
+h3{margin:18px 0 2px}
+.comments{margin:clamp(70px,22vh,240px) 0 16px}
+footer{padding:6px 12px;font-size:11px}

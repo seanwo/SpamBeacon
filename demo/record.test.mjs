@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from './cli.mjs';
+import * as spamcop from './scenarios/spamcop.mjs';
 import * as setup from './scenarios/setup.mjs';
 import * as outlook from './scenarios/outlook.mjs';
 import * as proton from './scenarios/proton.mjs';
@@ -90,7 +91,7 @@ test('scenario selection and default work in each mode',()=>{
   for(const mode of [undefined,'--auto','--record']){
     const args=mode?[mode]:[];
     assert.deepEqual(parseArgs(args),{scenario:setup,mode});
-    for(const scenario of [setup,gmail,outlook,yahoo,proton]){
+    for(const scenario of [setup,gmail,outlook,yahoo,proton,spamcop]){
       assert.deepEqual(parseArgs([scenario.id,...args]),{scenario,mode});
     }
   }
@@ -101,7 +102,7 @@ test('help works without Chrome',()=>{
   for(const args of [['-h'],['--help'],['gmail','--help']]){
     const result=spawnSync(process.execPath,[start,...args],{encoding:'utf8',env:{DEMO_CHROME:'/missing'}});
     assert.equal(result.status,0);
-    for(const term of ['[scenario]','default: setup','gmail','setup','outlook','yahoo','proton','--auto','--record','--help','recordings/'])assert.ok(result.stdout.includes(term));
+    for(const term of ['[scenario]','default: setup','gmail','setup','outlook','yahoo','proton','spamcop','--auto','--record','--help','recordings/'])assert.ok(result.stdout.includes(term));
   }
 });
 
@@ -119,4 +120,47 @@ test('Proton saves only the fictional export for this run and has no capture URL
   assert.equal((await save(url.origin)).status,204);
   assert.equal(readFileSync(file,'utf8'),proton.exportMessage);
   assert.equal((await fetch(new URL('/email.eml',demo.url))).status,404);
+});
+
+test('demo worker opens the popup centered on the clicked browser in a single call',async t=>{
+  const {runInNewContext}=await import('node:vm');
+  const {prepareDemo}=await import('./prepare.mjs');
+  const demo=await prepareDemo(setup);
+  t.after(demo.close);
+  const calls=[];
+  let click;
+  const chrome={
+    action:{onClicked:{addListener:handler=>{click=handler}}},
+    runtime:{getURL:path=>path,getContexts:async()=>[]},
+    windows:{
+      get:async id=>{
+        assert.equal(id,7);
+        return {left:-1920,top:80,width:1920,height:1080};
+      },
+      create:options=>calls.push({...options})
+    }
+  };
+  const context={chrome,importScripts:load};
+  function load(name){
+    runInNewContext(readFileSync(join(demo.extension,name),'utf8'),context);
+  }
+  load('worker.js');
+  click({windowId:7,id:23});
+  await runInNewContext('pending',context);
+  assert.deepEqual(calls,[{url:'report.html#23',type:'popup',width:520,height:775,
+    focused:true,left:-1220,top:233}]);
+});
+
+test('SpamCop uses its own offline pages without replacing the production module',async t=>{
+  const {prepareDemo}=await import('./prepare.mjs');
+  const demo=await prepareDemo(spamcop);
+  t.after(demo.close);
+  const read=name=>readFileSync(join(demo.extension,name),'utf8');
+  assert.equal(read('spamcop.mjs'),readFileSync(new URL('../extension/spamcop.mjs',import.meta.url),'utf8'));
+  assert.match(read('spamcop/spamcop.html'),/Send Spam Report\(s\) Now/);
+  const manifest=JSON.parse(read('manifest.json'));
+  assert.equal(manifest.host_permissions,undefined);
+  assert.equal(manifest.optional_host_permissions,undefined);
+  assert.match(manifest.content_security_policy.extension_pages,/connect-src 'none'/);
+  assert.match(manifest.content_security_policy.extension_pages,/form-action 'none'/);
 });

@@ -38,6 +38,15 @@ function mailbox(directory,extension,scenario){
   });
 }
 
+// Keep the production toolbar and reuse logic. Change only the temporary worker's popup creation.
+function positionDemoPopup(target){
+  const path=join(target,'worker.js');
+  const worker=readFileSync(path,'utf8');
+  const create='chrome.windows.create(';
+  if(worker.split(create).length!==2)throw Error('Unexpected review window creation in worker.js');
+  writeFileSync(path,"importScripts('popup.js');\n"+worker.replace(create,'openDemoPopup(tab.windowId,'));
+}
+
 function buildExtension(target,scenario,originalURL){
   mkdirSync(target);
   const aliases={'webmail.mjs':'readers.mjs','services.mjs':'registry.mjs'};
@@ -47,6 +56,12 @@ function buildExtension(target,scenario,originalURL){
   }
   for(const name of readdirSync(join(demo,'overrides'))){
     copyFileSync(join(demo,'overrides',name),join(target,name));
+  }
+  positionDemoPopup(target);
+  if(scenario.id==='spamcop'){
+    mkdirSync(join(target,'spamcop'));
+    for(const name of ['spamcop.html','spamcop.css','simulation.mjs','message.mjs','tab.mjs'])
+      copyFileSync(join(demo,'spamcop',name),join(target,'spamcop',name));
   }
   if(scenario.exportMessage){
     for(const name of ['picker.mjs','finder.css'])
@@ -82,7 +97,7 @@ function pinAction(profile,extension){
 export async function prepareDemo(scenario){
   const root=mkdtempSync(join(realpathSync(tmpdir()),'spambeacon-demo-'));
   const profile=join(root,'profile'),extension=join(root,'extension');
-  const server=mailbox(join(demo,scenario.id),extension,scenario);
+  const server=mailbox(join(demo,scenario.background??scenario.id),extension,scenario);
   function close(){
     server.close();
     server.closeAllConnections();

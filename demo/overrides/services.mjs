@@ -18,6 +18,10 @@ for(const service of apiServices){
   });
 }
 for(const service of manualServices){
+  if(target.id==='spamcop'&&service.id==='spamcop'){
+    service.createTab=(await import('./spamcop/tab.mjs')).createDemoTab;
+    continue;
+  }
   service.createTab=(_raw,update)=>{
     const state={label:'Prepare '+service.name,phase:'idle',message:'',disabled:false};
     update(state);

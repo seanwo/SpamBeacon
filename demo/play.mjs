@@ -1,6 +1,6 @@
 import {recordTake} from './record.mjs';
 import {connect,until} from './chrome.mjs';
-import {recordingFrame,toolbarIcon,centerReview} from './frame.mjs';
+import {recordingFrame,toolbarIcon} from './frame.mjs';
 import {pointer,pause} from './motion.mjs';
 
 async function reviewAndSubmit(page,cursor){
@@ -37,13 +37,14 @@ export async function play(browser,demo,helper,recording){
       await cursor.move(icon);
       return chrome.capture(source,new URL(worker.url).hostname);
     }
+    const context={chrome,cursor,inbox,url:demo.url,source:demo.originalURL,capture};
+    const initialReview=await demo.scenario.beforePlayback?.(context);
     async function walkthrough(){
       await pause(2100);
-      const review=await demo.scenario.acquire({chrome,cursor,inbox,url:demo.url,source:demo.originalURL,capture});
-      await centerReview(review,frame);
+      const review=initialReview??await demo.scenario.acquire(context);
       await demo.scenario.importFile?.(review,cursor);
       const finish=demo.scenario.afterOpen??reviewAndSubmit;
-      await finish(review,cursor);
+      await finish(review,cursor,context);
     }
     if(recording)await recordTake(browser,frame,demo.scenario,walkthrough);
     else await walkthrough();

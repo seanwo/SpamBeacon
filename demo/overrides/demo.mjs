@@ -13,6 +13,12 @@ document.addEventListener('click',e=>{
 },true);
 if(target.filePicker)await import('./picker.mjs');
 await import('./report.mjs');
+if(target.id==='spamcop'){
+  const {original}=await import('./spamcop/message.mjs');
+  const clipboardData=new DataTransfer();
+  clipboardData.setData('text/plain',original);
+  document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+}
 if(!target.firstUse)for(const input of document.querySelectorAll('input[type=password]')){
   input.disabled=true;
   input.placeholder='Demo credentials only';

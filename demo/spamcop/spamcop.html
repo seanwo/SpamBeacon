@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SpamCop.net – Report Spam</title>
+<link rel="stylesheet" href="spamcop.css">
+<script type="module" src="simulation.mjs"></script>
+<body>
+<header>
+  <div class="account"><b>Help | Site Map | Text size: <small>−</small> <small>+</small></b><br>Demo Reporter　<small>Log Out</small></div>
+  <div class="logo">spamcop.net</div>
+  <nav><span>Report Spam</span><span>Mailhosts</span><span>Statistics</span><span>Past Reports</span><span>Preferences</span></nav>
+</header>
+<main>
+  <section id="entry">
+    <div id="result" hidden role="status">Spam report id DEMO-4218 sent to: <span class="recipient"></span><hr>
+      <strong>Report another spam?</strong></div>
+    <p>Welcome, Demo Reporter.<br>Your <u>average reporting time</u> is: 2 hours; Great!</p>
+    <p><b><u>Add fuel to your account</u></b><br>Please help support this service - buy some reporting fuel today. Fuel is used as you report spam to bypass the nag screen.</p>
+    <p>Forward your spam to: <u>submit.demo@reports.example.invalid</u> or:<br>
+    <label for="spam">Paste entire spam (headers, blank line, body) - or - single address (one line only):</label>
+    <textarea id="spam" rows="7" cols="80" wrap="off" readonly></textarea>
+    <button id="process">Process Spam</button> <button id="clear">Clear Form</button>
+    <label><input type="checkbox" id="technical">Show technical details</label></p>
+    <p><u class="visited">Select outlook/eudora workaround form</u></p>
+    <div id="news"><p><b>News:</b></p><p><b><u>Delayed bounces, virus notices, vacation messages</u></b> - <u class="visited">More..</u></p></div>
+  </section>
+  <section id="delay" hidden role="status">
+    <b>Please wait - subscribe to remove this delay</b><br>
+    (or click reload if this page does not refresh automatically in 7 seconds.)
+    <h3>Members can get copies of all reports CCed to them.</h3>
+  </section>
+  <section id="review" hidden>
+    <p>SpamCop v 5.5.0 © 2026 Cisco Systems, Inc. All rights reserved.<br>
+    Here is your TRACKING URL - it may be saved for future reference:<br>
+    <u class="visited">https://reports.example.invalid/sc?id=DEMO-4218</u></p>
+    <b>Please make sure this email IS spam:</b>
+    <pre id="snippet"></pre>
+    <details><summary>View full message</summary><pre id="full"></pre></details>
+    <p><strong>Report Spam to:</strong></p>
+    <p><b>Re:</b> <span class="ip"></span> (Administrator of network where email originates)<br>
+    <label><input type="checkbox" id="include" checked> <b>To:</b> <u class="recipient"></u></label> <button class="link" id="notesLink">(Notes)</button></p>
+    <label for="notes">Additional notes (optional - max 2000 characters):</label>
+    <textarea id="notes" rows="3" cols="60" maxlength="2000"></textarea>
+    <button id="send">Send Spam Report(s) Now</button> <button id="preview">Preview Reports</button> <button id="cancel">Cancel</button>
+    <pre id="previewText" hidden></pre>
+    <p><b>ATTENTION: Report only those e-mail addresses and web sites that you think your spammer has used. Avoid checking any boxes left empty unless you know that your spammer has used the addresses or sites thus identified. Each false report that you submit means wasted time for a network administrator, so take care.</b></p>
+    <div class="comments"><label for="comments">Comments for:<span class="recipient"></span> (<span class="ip"></span>)</label>
+    <textarea id="comments" rows="3" cols="50"></textarea>
+    <button class="link" id="return">Return to report</button></div>
+  </section>
+</main>
+<footer>© 2026 Cisco Systems, Inc. All rights reserved. <u>HTML4</u> / <u>CSS2</u> <u>Firefox</u> recommended - <u>Policies and Disclaimers</u>　·　Local simulation — no reports are sent.</footer>
+</body>
+</html>
