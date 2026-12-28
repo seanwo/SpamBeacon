@@ -25,6 +25,11 @@ test('the queue shows both shortcuts and the box, help, and README identify thei
   ])assert.ok(text.replace(/<[^>]+>/g,'').includes(shortcuts),text);
 });
 
+test('Capture takes its accessible name from its changing label',()=>{
+  assert.match(html,/<button id="capture"[^>]*aria-labelledby="captureLabel"/);
+  assert.match(html,/<span id="captureLabel"[^>]*>Capture<\/span>/);
+});
+
 test('Remove focuses the next card, then the previous card, then Capture',async()=>{
   const ctx=await launch(),{els}=ctx;
   ctx.add('Oldest');ctx.add('Middle');ctx.add('Newest');
@@ -37,6 +42,21 @@ test('Remove focuses the next card, then the previous card, then Capture',async(
     if(target!==els.capture)assert.equal(target.scrollOptions.block,'nearest');
   }
   counts(els,0,0,0,0);
+});
+
+test('repeated message controls include their subject in the accessible name',async()=>{
+  const ctx=await ready();
+  ctx.add('Oldest');
+  ctx.add('Newest');
+  for(const card of ctx.els.list.children){
+    const name=subject(card);
+    const summary=find(card,el=>el.tag==='summary');
+    const prepare=find(card,el=>el.classList.contains('manualButton'));
+    assert.equal(removeButton(card).attributes['aria-label'],'Remove '+name);
+    assert.equal(summary.attributes['aria-label'],'Review original source for '+name);
+    assert.equal(checkbox(card).attributes['aria-label'],'Also submit to Spam.org for '+name);
+    assert.equal(prepare.attributes['aria-label'],'Prepare SpamCop for '+name);
+  }
 });
 
 test('removing the last card while Capture is disabled focuses Paste source',async()=>{
@@ -298,7 +318,7 @@ test('help, dashboard and popover dismissal restore focus and discard stale over
   els.emptyGuide.click();
   assert.equal(els.help.hidden,false);
   els.done.click();
-  assert.equal(document.activeElement,els.captureInfo);
+  assert.equal(document.activeElement,els.emptyGuide);
   els.dashToggle.click();
   document.onkeydown({key:'Escape'});
   assert.equal(els.dashMenu.hidden,true);
@@ -313,6 +333,20 @@ test('help, dashboard and popover dismissal restore focus and discard stale over
     assert.equal(els.infoPanel.hidden,true);
     assert.equal(els.captureInfo.attributes['aria-expanded'],'false');
   }
+});
+
+test('Dashboard stays open between its links and closes when focus leaves',async()=>{
+  const {els}=await launch();
+  els.dashToggle.focus();
+  els.dashToggle.click();
+  for(const link of els.dashMenu.children){
+    link.focus();
+    assert.equal(els.dashMenu.hidden,false);
+  }
+  els.keyToggle.focus();
+  assert.equal(els.dashMenu.hidden,true);
+  assert.equal(els.dashToggle.attributes['aria-expanded'],'false');
+  assert.equal(document.activeElement,els.keyToggle);
 });
 
 test('outside clicks close the dashboard and information panel without stealing focus',async()=>{
@@ -561,6 +595,29 @@ test('removing or clearing highlighted cards cancels timers and releases expande
   }
 });
 
+test('canceling submission restores focus after Submit Reports is enabled again',async()=>{
+  const ctx=await ready(),{els}=ctx;
+  ctx.add('Cancel');
+  for(const cancel of [()=>els.cancelSend.click(),()=>els.confirm.close()]){
+    const pending=els.send.click();
+    els.cancelSend.focus();
+    assert.equal(els.send.disabled,true);
+    cancel();
+    await pending;
+    assert.equal(document.activeElement,els.send);
+  }
+  assert.equal(ctx.checks,0);
+});
+
+test('clearing during capture focuses Paste source',async()=>{
+  const ctx=await launch(),{els}=ctx;
+  ctx.add('Only');
+  els.capture.disabled=true;
+  els.clear.click();
+  els.clearConfirm.click();
+  assert.equal(document.activeElement,els.pasteToggle);
+});
+
 test('cancelling Clear all keeps the queue and reopening uses the current count',async()=>{
   const ctx=await launch(),{els}=ctx;
   ctx.add('First');
@@ -574,6 +631,7 @@ test('cancelling Clear all keeps the queue and reopening uses the current count'
   els.clear.click();
   assert.match(els.clearText.textContent,/Clear 2 messages and retries/);
   els.clearConfirm.click();
+  assert.equal(document.activeElement,els.capture);
   counts(els,0,0,0,0);
 });
 

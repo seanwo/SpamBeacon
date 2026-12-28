@@ -247,15 +247,41 @@ test('controls have unique IDs, valid references and safe external links',async(
   assert.match(manifest.content_security_policy.extension_pages,/connect-src https:\/\/submit.spamhaus.org https:\/\/api.spam.org;/);
 });
 
+test('account links, storage choices, and key actions identify their service',async()=>{
+  const {els}=await launch();
+  for(const [name,remember] of [['Spamhaus',els.remember],['Spam.org',els.orgRemember]]){
+    const group=find(els.keyPanels,el=>el.attributes['aria-label']===name);
+    assert.equal(remember.attributes['aria-label'],'Remember on this device ('+name+')');
+    for(const row of ['keylinks','keyActions']){
+      for(const control of find(group,el=>el.classList.contains(row)).children){
+        assert.equal(control.attributes['aria-label'],control.textContent.replace(' ↗','')+' for '+name);
+      }
+    }
+  }
+});
+
 test('malformed drafts for either service stay local and leave the active keys unchanged',async t=>{
   const ctx=await readyWithOrg(),{els,state}=ctx;
   els.keyToggle.click();
+  t.mock.timers.enable({apis:['setTimeout']});
   const requests=t.mock.method(global,'fetch');
   for(const [input,save,info] of [[els.key,els.save,els.lookup],[els.orgKey,els.orgSave,els.orgLookup]]){
     input.value='Bearer invalid draft';
     input.oninput();
     await save.click();
     assert.match(info.textContent,/without spaces or the Bearer prefix/);
+    assert.equal(document.activeElement,input);
+    assert.equal(input.attributes['aria-invalid'],'true');
+    assert.equal(input.attributes['aria-describedby'],info.id);
+    t.mock.timers.tick(3000);
+    assert.match(info.textContent,/without spaces/);
+    assert.equal(input.validationMessage,info.textContent);
+    input.value='corrected';
+    input.oninput();
+    assert.equal(input.validationMessage,'');
+    assert.equal(input.attributes['aria-invalid'],undefined);
+    assert.equal(input.attributes['aria-describedby'],undefined);
+    assert.equal(info.textContent,'');
   }
   assert.equal(requests.mock.callCount(),0);
   assert.deepEqual(state.session,{apiKey:'demo',spamorgApiKey:'org-only'});

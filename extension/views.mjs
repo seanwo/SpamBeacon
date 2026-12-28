@@ -77,6 +77,9 @@ export function views($,resetKeys,onViewChange){
     $('dashToggle').setAttribute('aria-expanded',String(open));
   }
   $('dashToggle').onclick=()=>menu($('dashMenu').hidden);
+  document.addEventListener('focusin',({target})=>{
+    if(!$('dashMenu').hidden&&target!==$('dashToggle')&&!$('dashMenu').contains(target))menu(false);
+  });
   document.onclick=e=>{
     if(!e.target.closest?.('#dashToggle'))menu(false);
     if(trigger&&!trigger.contains(e.target)&&!popup.contains(e.target))closeInfo();
@@ -102,6 +105,8 @@ export function views($,resetKeys,onViewChange){
       $('done').focus();
     }else{
       list.scrollTop=scroll;
+      // A toolbar capture can hide the empty queue while instructions are open.
+      if(returnTo===$('emptyGuide')&&$('empty').hidden)returnTo=$('captureInfo');
       returnTo?.focus({preventScroll:true});
       returnTo=null;
     }
@@ -115,7 +120,7 @@ export function views($,resetKeys,onViewChange){
     };
   }
   $('guide').onclick=()=>view('help',trigger);
-  $('emptyGuide').onclick=()=>view('help',$('captureInfo'));
+  $('emptyGuide').onclick=()=>view('help',$('emptyGuide'));
   $('done').onclick=()=>view(null);
   document.onkeydown=e=>{
     if(e.key!=='Escape'||e.target?.closest?.('dialog'))return;

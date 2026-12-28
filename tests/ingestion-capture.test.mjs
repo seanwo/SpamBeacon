@@ -19,6 +19,8 @@ test('capture failure never opens help and successful capture leaves explicit he
   await ctx.capture({raw:source('Captured')});
   assert.equal(els.help.hidden,false);
   counts(els,1,1,0,0);
+  document.onkeydown({key:'Escape'});
+  assert.equal(document.activeElement,els.captureInfo);
 });
 
 function loadWorker({runtime,windows,tabs}){

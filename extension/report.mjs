@@ -46,7 +46,7 @@ async function runExclusive(task){
   if(busy)return;
   busy=true;
   refresh();
-  try{await task()}finally{
+  try{return await task()}finally{
     busy=false;
     refreshAvailability();
   }
@@ -154,6 +154,10 @@ function focusCard(row){
   card.scrollIntoView({block:'nearest'});
 }
 
+function focusIntake(){
+  ($('capture').disabled?$('pasteToggle'):$('capture')).focus();
+}
+
 function onRemove(row){
   const index=rows.indexOf(row);
   if(busy||index<0)return;
@@ -163,7 +167,7 @@ function onRemove(row){
   refresh([]);
   const target=rows[index]??rows[index-1];
   if(target)focusCard(target);
-  else ($('capture').disabled?$('pasteToggle'):$('capture')).focus();
+  else focusIntake();
 }
 function onChoose(row,slot,checked){
   const service=optionalServices.find(item=>item.slot===slot);
@@ -212,6 +216,7 @@ function clearQueue(clearCount){
   ingestion.clearPaste();
   messages.reset();
   refresh();
+  focusIntake();
 }
 
 async function deliver(batch){
@@ -240,13 +245,18 @@ async function deliver(batch){
   messages.finish(issues);
 }
 
-const submitReports=()=>runExclusive(async()=>{
+async function submitReports(){
+  // The button is disabled until runExclusive has refreshed the controls.
+  if(await runExclusive(confirmAndDeliver)==='cancelled')$('send').focus();
+}
+
+async function confirmAndDeliver(){
   // Freeze the exact destinations before confirmation. Later additions are
   // visible immediately, but cannot join an already reviewed batch.
   const batch=plan(rows,optionalAvailability());
   if(ingestion.importing||blockedService||!primaryPanel.ready()||!batch.work.length)return;
   try{
-    if(!await confirmBatch($,batch))return;
+    if(!await confirmBatch($,batch))return 'cancelled';
     await deliver(batch);
   }catch{
     if(sending){
@@ -258,7 +268,7 @@ const submitReports=()=>runExclusive(async()=>{
     sending=false;
     progress.reset();
   }
-});
+}
 refresh();
 await Promise.all(panels.map(panel=>panel.init()));
 busy=false;

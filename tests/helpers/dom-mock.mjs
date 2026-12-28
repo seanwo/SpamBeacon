@@ -44,10 +44,17 @@ class Element{
     for(const node of nodes)this.append(node);
   }
   click(){if(!this.disabled)return this.onclick()}
+  validationMessage='';
+  setCustomValidity(message){this.validationMessage=message}
+  reportValidity(){
+    if(this.validationMessage)this.focus();
+    return !this.validationMessage;
+  }
   focus(){
     if(this.disabled)return;
     for(let node=this;node;node=node.parentElement)if(node.hidden)return;
     global.document.activeElement=this;
+    global.document.focusListeners.forEach(listener=>listener({target:this}));
   }
   scrollIntoView(options){this.scrollOptions=options}
   setAttribute(k,v){this.attributes[k]=v}
@@ -92,18 +99,27 @@ export function installDocument(hash){
   for(const id of ['privacy','orgDisclosure','sensitiveMail','confirmTitle','confirmSend']){
     els[id].textContent=html.match(new RegExp('id="'+id+'"[^>]*>([^<]+)'))[1];
   }
-  global.document={createElementNS:(_,tag)=>Object.assign(new Element(),{tag}),getElementById:k=>els[k],createElement(tag){
-    const el=Object.assign(new Element(),{tag});
-    Object.defineProperty(el,'id',{
-      get(){return this.attributes.id},
-      set(id){
-        assert.ok(!els[id],'Duplicate id: '+id);
-        this.attributes.id=id;
-        els[id]=this;
-      }
-    });
-    return el;
-  }};
+  global.document={
+    focusListeners:new Set(),
+    addEventListener(type,listener){
+      assert.equal(type,'focusin');
+      this.focusListeners.add(listener);
+    },
+    createElementNS:(_,tag)=>Object.assign(new Element(),{tag}),
+    getElementById:k=>els[k],
+    createElement(tag){
+      const el=Object.assign(new Element(),{tag});
+      Object.defineProperty(el,'id',{
+        get(){return this.attributes.id},
+        set(id){
+          assert.ok(!els[id],'Duplicate id: '+id);
+          this.attributes.id=id;
+          els[id]=this;
+        }
+      });
+      return el;
+    }
+  };
   global.history={replaceState(){}};
   global.location={hash,pathname:'/report.html'};
   return els;

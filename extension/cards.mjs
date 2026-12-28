@@ -20,10 +20,12 @@ export function createCard(row,{ui,configure,onChoose,onRemove,showsError}){
   const top = part('div','',card,'row space top');
   part('strong',row.subject,top);
   const remove = part('button','Remove',top);
+  remove.setAttribute('aria-label',remove.textContent+' '+row.subject);
   remove.onclick=()=>onRemove(row);
   part('small',row.from+' · '+(row.bytes/1000).toFixed(1)+' KB'+(row.attachment?' · Possible attachment':''));
   const details=part('details','',card,'sourceLine');
   const summary=part('summary','Review original source',details);
+  summary.setAttribute('aria-label',summary.textContent+' for '+row.subject);
   summary.prepend(symbol('chevron'));
   const pre = part('pre','',details);
   details.ontoggle = () => { pre.textContent = details.open ? row.raw : ''; };
@@ -79,7 +81,8 @@ export function createCard(row,{ui,configure,onChoose,onRemove,showsError}){
     line.prepend(choice);
     const select=part('input','',choice);
     select.type='checkbox';
-    part('span','Also submit to '+name,choice);
+    const prompt=part('span','Also submit to '+name,choice);
+    select.setAttribute('aria-label',prompt.textContent+' for '+row.subject);
     const config=part('button','Configure API key',state,'link');
     config.onclick=configure;
     select.onchange=()=>onChoose(row,slot,select.checked);
@@ -125,6 +128,7 @@ export function createCard(row,{ui,configure,onChoose,onRemove,showsError}){
     prepare.setAttribute('aria-describedby',note.id);
     const controller = createTab(row.raw, state => {
       label.textContent = state.label;
+      prepare.setAttribute('aria-label',state.label+' for '+row.subject);
       prepare.disabled = state.disabled;
       prepare.className = 'manualButton'+(state.hasTab&&!state.retry?' open':'');
       status.className = 'manualStatus '+state.phase;

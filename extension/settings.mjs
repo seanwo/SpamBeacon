@@ -30,7 +30,7 @@ function bindTermsPreference(serviceId,{termsAccepted:termsCheckbox,termsInfo},r
   return loadTerms;
 }
 
-function keyFeedback({lookup,dismissKey,keyText,checkStatus,keyInfo},returnFocus){
+function keyFeedback({key,lookup,dismissKey,keyText,checkStatus,keyInfo},returnFocus){
   let badgeTimer;
   const dismiss=timedDismiss(dismissKey,returnFocus);
   function showBadge(text=''){
@@ -40,7 +40,8 @@ function keyFeedback({lookup,dismissKey,keyText,checkStatus,keyInfo},returnFocus
     checkStatus.textContent=text;
     checkStatus.className='keystate';
     checkStatus.title='';
-    lookup.textContent='';
+    // The format error belongs to the input even after the badge expires.
+    if(!key.validationMessage)lookup.textContent='';
   }
   function showResult(text,detail=''){
     showBadge(text);
@@ -56,6 +57,9 @@ function keyFeedback({lookup,dismissKey,keyText,checkStatus,keyInfo},returnFocus
   }
   function resetLookup(){
     dismiss();
+    key.setCustomValidity('');
+    key.removeAttribute('aria-invalid');
+    key.removeAttribute('aria-describedby');
     showBadge();
   }
   return {showResult,showRemoval,resetLookup,showBadge};
@@ -218,6 +222,9 @@ export function keyPanel({id:serviceId,access,optionalAccess,check:checkKey},fie
     resetLookup();
     if(!validToken(token)){
       showResult('Check failed','Paste only the API key, without spaces or the Bearer prefix.');
+      keyInput.setCustomValidity(fields.lookup.textContent);
+      keyInput.setAttribute('aria-invalid','true');
+      keyInput.setAttribute('aria-describedby',fields.lookup.id);
       return;
     }
     if(optionalAccess&&!await requestAccess())return;
@@ -280,7 +287,11 @@ export function keyPanel({id:serviceId,access,optionalAccess,check:checkKey},fie
   }
   keyInput.oninput=draftChanged;
   remember.onchange=()=>runExclusive(changeStorage);
-  save.onclick=()=>runExclusive(saveDraft);
+  save.onclick=async()=>{
+    await runExclusive(saveDraft);
+    // Native validation can focus the input once it is enabled again.
+    if(keyInput.validationMessage)keyInput.reportValidity();
+  };
   forget.onclick=()=>runExclusive(removeKey);
   recheck.onclick=()=>runExclusive(checkSavedKey);
   return {init,invalidate,rejectKey,configured,ready,focus,resetInput,update,hasKey:()=>hasSavedKey};

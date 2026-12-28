@@ -7,7 +7,8 @@ button{appearance:none;display:inline-flex;align-items:center;justify-content:ce
 button>*,summary>.chevron{pointer-events:none}
 button:hover:enabled{background:#e9f5f1;border-color:#72b1a3}
 button:disabled{opacity:.52;cursor:default}
-:focus-visible{outline:3px solid #58b9aa;outline-offset:2px}
+:focus-visible{outline:3px solid #00695c;outline-offset:2px}
+header button:focus-visible{outline-color:#58b9aa}
 #firstUseTitle:focus-visible{outline:none}
 svg{width:16px;height:16px;flex-shrink:0;fill:none;stroke:#00695c;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .row{display:flex;align-items:center;gap:9px}
@@ -24,7 +25,7 @@ h2{font-size:17px;letter-spacing:-.3px}
 h3{font-size:14px}
 label{font-weight:600;font-size:13px}
 small{display:block;color:#58707a;font-size:12px}
-input[type=password],textarea{display:block;width:100%;padding:10px 11px;border:1px solid #bdcdd1;border-radius:8px;background:white;color:#153440;margin-top:7px}
+input[type=password],textarea{display:block;width:100%;padding:10px 11px;border:1px solid #718790;border-radius:8px;background:white;color:#153440;margin-top:7px}
 textarea{resize:vertical;font-size:13px;line-height:1.45}
 input[type=checkbox]{accent-color:#00695c;width:16px;height:16px;margin:0;flex-shrink:0}
 .choice{display:flex;gap:8px;align-items:center;font-weight:400;margin:13px 0 5px}
