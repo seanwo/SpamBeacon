@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<title>Inbox · Outlook demo</title>
+<link rel="stylesheet" href="outlook.css">
+<script defer src="icons.js"></script>
+<script defer src="messages.js"></script>
+<script defer src="outlook.js"></script>
+<body>
+<header><i class="grid"></i><strong>Outlook</strong><label><i data-icon="search"></i><input type="search" placeholder="Search" aria-label="Search"></label><i data-icon="bell"></i>•••<span>S</span></header>
+<aside aria-hidden="true"><i data-icon="mail"></i><i data-icon="calendar"></i><i data-icon="people"></i><b>✓</b><b>W</b><b>X</b><b>P</b><i data-icon="apps"></i></aside>
+<div class="tabs"><i data-icon="lines"></i>File <strong>Home</strong> View　 Help</div>
+<div class="bar"><div id="ribbon"></div><div class="copilot"><i></i>Copilot</div></div>
+<nav>
+<strong>﹀　alex@example.invalid</strong>
+<button id="inbox"><i data-icon="inbox"></i>Inbox</button>
+<button id="junk"><i data-icon="junk"></i>Junk Email <small>[5]</small></button>
+<div data-icon="new">Drafts</div><div data-icon="send">Sent Items</div>
+<div data-icon="delete">Deleted Items</div><div data-icon="archive">Archive</div>
+<div data-icon="folder">Conversation Hist...</div><div data-icon="note">Notes</div>
+<div data-icon="search">Search Folders</div><div data-icon="people">Go to Groups</div>
+</nav>
+<main>
+<section id="list">
+<div class="title"><span class="box"></span><span id="folder"></span><i data-icon="star"></i><small>⤸　 Jump to　　 ☰　 Filter　　 ↓　 By Date</small></div>
+<div class="notice" id="expiration">Items in Junk Email will be permanently deleted after 30 days</div>
+<div class="row columns"><span>From</span><span>Subject</span><strong>Received ﹀</strong></div>
+<div id="rows"></div>
+</section>
+<section id="reading" hidden>
+<div class="title"><button id="back" aria-label="Back to Junk Email">×</button><span id="topic"></span><small>〈　 〉</small></div>
+<article>
+<div class="sender"><span class="avatar">RD</span><span id="sender"></span>
+<div class="right"><i data-icon="mail"></i><i data-icon="shield"></i><i data-icon="flag"></i>
+<button id="more" aria-label="More actions" aria-expanded="false">•••</button><small>Mon 6/15/2026 9:18 AM</small></div></div>
+<div class="notice">This message was identified as junk. We'll delete it after 30 days.<span>It's not junk</span></div>
+<div class="body">
+<div class="offer"><h2 id="headline"></h2><p id="intro"></p><p id="details"></p><strong id="action"></strong></div>
+<footer>Rewards Desk　 ·　 Member promotions<br><br>This offer is subject to availability. One reward per household.<br><br>This is an advertisement.</footer>
+</div>
+<div class="reply"><span>↶　Reply</span> <span>↶　Reply all</span> <span>↷　Forward</span></div>
+</article>
+</section>
+</main>
+<div id="menu" hidden>
+<div class="muted" data-icon="reply">Reply</div><div class="muted" data-icon="reply">Reply all</div>
+<div data-icon="forward">Forward</div><div class="sub">Other reply actions</div>
+<hr><div data-icon="delete">Delete</div><div data-icon="mail">Mark as unread</div>
+<div data-icon="flag">Flag</div><div data-icon="apps">Apps</div><div>Customize actions</div>
+<hr><div class="sub">Block</div><hr><div data-icon="print">Print</div>
+<div data-icon="lines">Translate</div><div data-icon="book">Show in immersive reader</div>
+<button id="view" class="sub" aria-expanded="false">View</button>
+<div class="sub" data-icon="download">Download</div><hr><div class="sub">Advanced actions</div>
+</div>
+<div id="submenu" hidden><div data-icon="new">Open in new window</div>
+<button id="showSource" data-icon="source">View message source</button></div>
+<dialog aria-labelledby="sourceTitle">
+<h2 id="sourceTitle">Message source</h2><pre></pre>
+<form method="dialog"><button>Close</button></form>
+</dialog>
+</body></html>

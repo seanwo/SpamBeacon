@@ -1,0 +1,28 @@
+dialog.finder{margin:auto;box-sizing:border-box;background:#211f22;border:1px solid #48464b;color:#eee;border-radius:16px;padding:0;font:13px -apple-system,BlinkMacSystemFont,Arial,sans-serif;box-shadow:0 18px 56px #0007;width:min(76vw,1380px);height:min(72vh,720px);max-height:92vh;max-width:95vw;overflow:hidden}
+dialog.finder[open]{display:flex}
+dialog.finder::backdrop{background:#0007}
+.finder .places{width:17%;background:#2d2a30;line-height:32px;padding:14px 20px}
+.places h4{color:#918e97;margin:12px 0 0;font-size:11px}
+.places div{background:#47444b;border-radius:8px;padding-left:10px;margin:0 -10px}
+.finder .files{flex:1;display:flex;flex-direction:column;padding-top:20px}
+.files>strong{padding-left:20px}
+.fields{width:340px;align-self:center;text-align:right;line-height:38px;color:#aaa}
+.fields span,.location em,.location span,.buttons span,.finder button{display:inline-block;border-radius:6px;background:#343236;padding:0 12px;line-height:25px}
+.fields span,.location em{width:222px;background:#18181a;border:1px solid #323034;vertical-align:middle;height:25px;text-align:left;font-style:normal}
+.fields span:first-child{outline:3px solid #146b98;color:white}
+.fields b{font-weight:400;background:#235083}
+.finder .location,.finder .columns,.finder .buttons{display:flex;align-items:center;justify-content:space-between;padding:16px 20px}
+.location em{width:170px;color:#aaa}
+.finder .columns{border-block:1px solid #393639;font-size:11px;color:#bab7bf;padding:8px 32px}
+.stripes{flex:1;background:repeating-linear-gradient(#211f22 0 20px,#2a282b 20px 40px);margin:4px 10px}
+.finder .buttons{border-top:1px solid #444;justify-content:flex-end;gap:8px}
+.buttons span{margin-right:auto}
+.finder button{font:inherit;color:white;min-width:80px;height:25px;border:0;cursor:pointer;box-shadow:none}
+.finder button:hover{background:#504d53}
+.finder .buttons button:last-child,.finder #emlRow[aria-pressed=true]{background:#0778f6}
+.finder .buttons button:disabled{opacity:.45}
+dialog#openSheet{width:94vw;height:340px}
+#openSheet .files{padding-top:0}
+#openSheet .location span{margin:auto}
+.finder #emlRow{width:100%;text-align:left;height:28px;background:#302d32}
+#emlRow span{float:right;color:#ddd;font-size:12px}

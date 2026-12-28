@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Inbox · Gmail demo</title>
+<link rel="stylesheet" href="gmail.css">
+<link rel="stylesheet" href="reading.css">
+<script defer src="delivery.js"></script>
+<script defer src="messages.js"></script>
+<script defer src="gmail.js"></script>
+<script defer src="reading.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h10m4 0h4M3 12h3m4 0h11M3 18h10m4 0h4M15 3v6M8 9v6m7 0v6"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 2v2"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M10 3h4l.6 2.4 2 .9 2.2-1.2 2 3.5L19 10v4l1.8 1.4-2 3.5-2.2-1.2-2 .9L14 21h-4l-.6-2.4-2-.9-2.2 1.2-2-3.5L5 14v-4L3.2 8.6l2-3.5 2.2 1.2 2-.9Z"/><circle cx="12" cy="12" r="3.3"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="m4 17 13-13 3 3L7 20H4zM15 6l3 3"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 14h5l1 2h4l1-2h5"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.5 6 6.5.5-5 4.3 1.6 6.2-5.6-3.5L6.4 20 8 13.8 3 9.5 9.5 9z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/></symbol>
+  <symbol id="important" viewBox="0 0 24 24"><path d="M5 6h11l4 6-4 6H5l4-6z"/></symbol>
+  <symbol id="sent" viewBox="0 0 24 24"><path d="M4 6v12l16-6zM4 12h8"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24"><path d="M6 3v18h13V8l-5-5zM14 3v5h5"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><path d="M4 5h16v13H4zM4 6l8 6 8-6M1 8v13h16"/></symbol>
+  <symbol id="spam" viewBox="0 0 24 24"><path d="M9 4h6l5 5v6l-5 5H9l-5-5V9z"/><path d="M12 7v7m0 1v2" class="mark"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M9 4h6M7 6v14h10V6m-7 3v8m4-8v8"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="label" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5h13l5 7-5 7H3z"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M18 11a6.5 6.5 0 1 0 0 3M18 5v6h-6"/></symbol>
+  <symbol id="dots" viewBox="0 0 24 24"><path stroke-width="3.6" stroke-linecap="round" d="M12 6v.1m0 5.9v.1m0 5.9v.1"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="M17 16H8a4 4 0 0 1 0-8h10a3 3 0 1 1 0 6H9a2 2 0 0 1 0-4h7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="backArrow" viewBox="0 0 24 24"><path d="M20 12H5m7-7-7 7 7 7"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3zM8 13h8m-3-3 3 3-3 3"/></symbol>
+  <symbol id="print" viewBox="0 0 24 24"><path d="M7 8V4h10v4M7 17H3V9h18v8h-4M7 14h10v6H7zM16 12h2"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M12 4H4v16h16v-8M10 14 20 4m-6 0h6v6"/></symbol>
+  <symbol id="smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10h2m4 0h2M8 14q4 6 8 0"/></symbol>
+  <symbol id="reply" viewBox="0 0 24 24"><path d="m10 6-6 6 6 6m-6-6h11q5 0 5 5v2"/></symbol>
+  <symbol id="replyAll" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m6-12-6 6 6 6m-6-6h9q5 0 5 5v2"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5 19 19 5"/></symbol>
+  <symbol id="hook" viewBox="0 0 24 24"><circle cx="14" cy="6" r="2"/><path d="M14 2v2m0 4v8a4 4 0 0 1-8 0v-5l4 4"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24"><path d="M3 6h18M6 11h12m-8 5h4"/></symbol>
+  <symbol id="translate" viewBox="0 0 24 24"><path d="M12 16H3V3h10l3 5m-4 0h9v13H11L8 16m-3-6h6m-3-4v8m6 4 2-6 2 6m-4-2h4"/></symbol>
+  <symbol id="downloadIcon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m9 7-6 5 6 5m6-10 6 5-6 5"/></symbol>
+  <symbol id="feedback" viewBox="0 0 24 24"><path d="M3 4h18v13H7l-4 4zM12 7v5m0 1v2"/></symbol>
+</svg>
+<header>
+  <div class="brand">
+    <button id="collapse" aria-label="Main menu" aria-expanded="true"><svg><use href="#menu"/></svg></button>
+    <svg class="logo" viewBox="0 0 32 24" aria-hidden="true">
+      <path fill="#4285f4" d="M1 8v13q0 2 2 2h4V10Z"/>
+      <path fill="#34a853" d="M31 8v13q0 2-2 2h-4V10Z"/>
+      <path fill="#ea4335" d="M7 2.5 16 9l9-6.5V10l-9 7-9-7Z"/>
+      <path fill="#c5221f" d="M1 6q0-8 6-3.5V10L1 6Z"/>
+      <path fill="#fbbc04" d="M31 6q0-8-6-3.5V10l6-4Z"/>
+      <path fill="#c5221f" d="M1 5v4l6 4v-3Z"/><path fill="#fbbc04" d="M31 5v4l-6 4v-3Z"/>
+    </svg> Gmail
+  </div>
+  <div class="search">
+    <svg><use href="#search"/></svg>
+    <input id="query" aria-label="Search mail" placeholder="Search mail" autocomplete="off" spellcheck="false">
+    <button id="clear" aria-label="Clear search" hidden><svg><use href="#close"/></svg></button>
+    <svg><use href="#tune"/></svg>
+  </div>
+  <div class="account" aria-hidden="true">
+    <svg><use href="#help"/></svg><svg><use href="#settings"/></svg>
+    <span class="upgrade">Upgrade</span><i class="apps"></i><span class="avatar">S</span>
+  </div>
+</header>
+<nav aria-label="Mail folders">
+  <div class="compose"><svg><use href="#pencil"/></svg><span>Compose</span></div>
+  <div id="folders"></div>
+  <div class="labels">Labels <svg><use href="#plus"/></svg></div>
+  <div id="tags"></div>
+</nav>
+<main>
+  <div id="filters" hidden><span>From</span><span>Any time</span><span>Has attachment</span><span>To</span>Advanced search</div>
+  <div class="toolbar">
+    <input type="checkbox" id="all" aria-label="Select all"><i class="arrow"></i>
+    <button id="reload" aria-label="Refresh"><svg><use href="#refresh"/></svg></button>
+    <svg><use href="#dots"/></svg>
+    <small id="count"></small><svg class="back"><use href="#next"/></svg><svg><use href="#next"/></svg>
+  </div>
+  <section id="scroll" aria-label="Messages">
+    <div id="warning" hidden>Messages that have been in Spam more than 30 days will be automatically deleted. <span>Delete all spam messages now</span></div>
+    <div id="rows"></div>
+    <footer><div><div class="meter"></div>14% of 15 GB used</div><div>Terms · Privacy · Program Policies</div><div>Last account activity: 2 minutes ago<br>Details</div></footer>
+  </section>
+  <section id="reading" hidden aria-labelledby="heading">
+    <div class="toolbar">
+      <button id="return" aria-label="Back to messages"><svg><use href="#backArrow"/></svg></button>
+      <span>Delete forever</span><span>Not spam</span>
+      <svg><use href="#mail"/></svg><svg><use href="#folder"/></svg><svg><use href="#dots"/></svg>
+      <small id="position"></small><svg class="back"><use href="#next"/></svg><svg><use href="#next"/></svg>
+    </div>
+    <article>
+      <div class="titleLine">
+        <h1 id="heading" tabindex="-1"></h1><svg><use href="#important"/></svg>
+        <span class="tag color3">Spam ×</span>
+        <svg><use href="#print"/></svg><svg><use href="#external"/></svg>
+      </div>
+      <div class="meta">
+        <span class="senderIcon"><svg><use href="#spam"/></svg></span>
+        <div class="author"><b id="from"></b><br>to me ▾</div>
+        <time id="date"></time>
+        <button class="star" id="messageStar"><svg><use href="#star"/></svg></button>
+        <svg><use href="#smile"/></svg><svg><use href="#reply"/></svg>
+        <div id="options">
+          <button id="more" aria-label="More message options" aria-controls="actions" aria-expanded="false"><svg><use href="#dots"/></svg></button>
+          <div id="actions" hidden>
+            <span><svg><use href="#reply"/></svg>Reply</span>
+            <span><svg><use href="#replyAll"/></svg>Reply all</span>
+            <span><svg class="flip"><use href="#reply"/></svg>Forward</span>
+            <hr>
+            <span><svg><use href="#trash"/></svg>Delete</span>
+            <button id="unread"><svg><use href="#mail"/></svg>Mark as unread</button>
+            <hr>
+            <span><svg><use href="#ban"/></svg>Block “Delivery Notifications”</span>
+            <span><svg><use href="#hook"/></svg>Report phishing</span>
+            <hr>
+            <span><svg><use href="#filter"/></svg>Filter messages like this</span>
+            <span><svg><use href="#translate"/></svg>Translate</span>
+            <span><svg><use href="#print"/></svg>Print</span>
+            <a id="download"><svg><use href="#downloadIcon"/></svg>Download message</a>
+            <a id="original" href="original.html?view=om" target="_blank" rel="noopener"><svg><use href="#code"/></svg>Show original</a>
+            <span><svg><use href="#feedback"/></svg>Share to help improve Google</span>
+          </div>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>Why is this message in spam?</strong> This message is similar to messages that were identified as spam in the past.
+        <div><span>Report not spam</span><svg><use href="#help"/></svg></div>
+      </div>
+      <div class="letter">
+        <div class="parcel">
+          <div class="company"><svg viewBox="0 0 32 32"><path d="m16 2 13 7v14l-13 7-13-7V9zM3 9l13 7 13-7M16 16v14M10 5l13 7v6"/></svg>Parcel Lane</div>
+          <h2 id="headline"></h2>
+          <small>Tracking number &nbsp; <b id="tracking"></b></small>
+          <p id="copy"></p>
+          <span>Reschedule delivery</span>
+        </div>
+        <small>Fictional demonstration message. Do not submit.</small>
+      </div>
+      <div class="replies">
+        <span><svg><use href="#reply"/></svg>Reply</span>
+        <span><svg><use href="#replyAll"/></svg>Reply all</span>
+        <span><svg class="flip"><use href="#reply"/></svg>Forward</span>
+      </div>
+    </article>
+  </section>
+</main>
+<aside aria-hidden="true">
+  <span class="calendar">31</span>
+  <svg viewBox="0 0 20 20"><path fill="#fbbc04" d="M6 14a7 7 0 1 1 8 0v3H6Z"/><circle cx="10" cy="9" r="3" fill="#fff"/><path stroke="#777" d="M8 19h4"/></svg>
+  <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#4285f4"/><path stroke="#fff" fill="none" d="m5 10 3 3 7-7"/></svg>
+  <svg viewBox="0 0 20 20"><circle cx="10" cy="5" r="4" fill="#4285f4"/><path fill="#1a73e8" d="M3 18v-3q0-5 7-5t7 5v3Z"/></svg>
+  <hr><svg><use href="#plus"/></svg><svg><use href="#next"/></svg>
+</aside>
+</body>
+</html>

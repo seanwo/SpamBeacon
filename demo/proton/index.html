@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'">
+<title>Inbox | Proton Mail</title>
+<link rel="stylesheet" href="mail.css">
+<link rel="stylesheet" href="finder.css">
+<script type="module" src="mail.js"></script>
+<body>
+<nav>
+  <div class="brand"><i></i>Proton Mail <span>⠿</span></div>
+  <div class="compose">New message</div>
+  <div id="folders"></div>
+  <footer>«<hr>2 MB / 500 MB</footer>
+</nav>
+<header>
+  <div id="search">⚲　Search messages</div>
+  <div id="actions" hidden><button id="back" aria-label="Back">←</button>　 ✉　 │　♧　　 ⊗　 │　 ⇥　　 ◇　 │　　 ↑　　 ↓</div>
+  <span class="upgrade">♢　Upgrade for US$1</span> ⚙
+  <div class="account">Sample User<br><span id="account"></span></div><small>SU</small>
+</header>
+<aside><b>♟</b><b>8</b><b>◈</b><b>◢</b><b>✋︎</b></aside>
+<main>
+  <section id="list">
+    <div class="listbar"><i></i> ▾　<strong id="folder"></strong>　… <small>Unread</small><small>≡　Filter</small>　〈　1/1　〉</div>
+    <div id="notice" hidden>Upgrade to automatically delete messages that have been in Trash or Spam for more than 30 days.　<u>Upgrade</u></div>
+    <div id="rows"></div>
+  </section>
+  <section id="reading" hidden>
+    <h1 id="subject"></h1>
+    <article>
+      <div class="details">
+        <span class="date">☆　 ♨　 Jul 8</span>
+        <strong>From</strong><span id="sender"></span>　<span id="address"></span><br>
+        <strong>To</strong><span id="recipient"></span>
+        <div class="toolbar"><div id="tools"></div><div>↶　│　↶　│　↷</div></div>
+        <div id="menu" hidden></div>
+      </div>
+      <div class="canvas"><div class="promo">
+        <div class="mark">✧　Prize Center</div>
+        <h2 id="headline"></h2><div class="voucher">$750 <span>SHOPPING VOUCHER</span></div>
+        <p id="body"></p><strong id="action"></strong>
+      </div></div>
+    </article>
+  </section>
+</main>
+<dialog class="finder" id="saveSheet">
+  <div class="places">◉　 Shared<h4>Favorites</h4>◈　 Applications<br>▤　 Documents<div>ⓘ　 Downloads</div>▱　 Desktop<h4>Locations</h4>☁　 iCloud Drive<br>▣　 Macintosh HD<br>◎　 Network</div>
+  <div class="files">
+    <strong>mail.proton.me wants to save</strong>
+    <div class="fields">Save As:　<span><b>email</b>.eml</span><br>Tags:　<span></span></div>
+    <div class="location">〈　〉　 ☷　⌄　　 ⊞　⌄<span>📁 Downloads　　 ﹀</span><em>⚲ Search</em></div>
+    <div class="columns">Name<span>Date Modified　　　Size　　　 Kind</span></div>
+    <div class="stripes"></div>
+    <div class="buttons"><span>New Folder</span><button id="cancel">Cancel</button><button id="save">Save</button></div>
+  </div>
+</dialog>
+<div id="saved" hidden role="status">✓　email.eml saved</div>
+</body></html>

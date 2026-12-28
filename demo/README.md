@@ -1,0 +1,77 @@
+# SpamBeacon demos
+
+From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Omit the scenario to run setup. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+
+## API key setup
+
+Run `node demo/start.mjs --auto` to rehearse or `node demo/start.mjs --record` to record a separate setup clip. Both use the same browser and popup dimensions as Gmail. The first recording is `demo/recordings/setup-001.mov`.
+
+The walkthrough opens SpamBeacon from a blank page, accepts the first-use disclosure, and opens Settings. For each service it inserts a fictional key, selects **Remember on this device**, clicks **Save & Check Key**, and accepts the terms. It leaves webmail access unchecked and returns to an empty review queue.
+
+For manual use, run `node demo/start.mjs setup` and use only the fictional keys printed by the launcher. Checks are simulated and the demo requests no real host permissions. The keys are stored in the disposable profile until the demo closes.
+
+## Gmail
+
+Run `node demo/start.mjs gmail` for manual control.
+
+1. Open **Spam** and select **Delivery Notifications**.
+2. Click the three dots beside the sender’s reply arrow and select **Show original**.
+3. In the new tab, click **SpamBeacon Demo** in the toolbar. If needed, pin it from the Extensions menu.
+4. Expand **Review original source** to inspect the captured message. Clicking the toolbar icon again on the original shows **Already added**.
+5. Optionally select **Also submit to Spam.org**. Click **Submit Reports**, then **Confirm Submission**. The demo simulates successful responses for the selected services. No email leaves the demo. Prepare SpamCop is enabled. Clicking it displays a local demo notice and never opens a website.
+
+Only the first spam message supports this walkthrough. The other rows are fictional scenery. The temporary extension starts configured, accepts Capture only from this run’s local original page, and disables live reporting. Opening the HTML file directly skips extension setup.
+
+Quit the demo browser or press Ctrl+C in the terminal to remove the temporary profile and extension.
+
+## Outlook
+
+Run `node demo/start.mjs outlook` for manual control, add `--auto` for playback, or add `--record` to save a separate clip starting at `demo/recordings/outlook-001.mov`.
+
+1. Select **Junk Email** and open the first message from **Rewards Desk**.
+2. Use **…** in the message header, then **View → View message source**.
+3. Leave the source dialog open and click the pinned **SpamBeacon Demo** icon. The source stays in the same tab.
+4. Review the captured message and optionally select Spam.org. Submit and confirm to simulate reporting.
+
+The inbox and remaining junk rows are fictional scenery. Only the local source dialog is used for Capture.
+
+## Yahoo Mail
+
+Run `node demo/start.mjs yahoo` for manual control. Add `--auto` for playback or `--record` to save a clip starting at `demo/recordings/yahoo-001.mov`.
+
+1. Select **Spam** and open the first message from **Vacation Club**.
+2. Click **…** in the toolbar above the subject and choose **View raw message**.
+3. In the new dark source tab, click the pinned **SpamBeacon Demo** icon.
+4. Review the original, optionally select Spam.org, then submit and confirm to simulate reporting.
+
+Only the first spam message opens. All mailbox content is fictional.
+
+## Proton Mail
+
+Run `node demo/start.mjs proton` manually, add `--auto` for playback, or use `--record` for a movie starting at `demo/recordings/proton-001.mov`.
+
+1. Open **Spam** and select the first message from **Prize Center**.
+2. Under the sender details, click **… → Export → Save**.
+3. Click the pinned **SpamBeacon Demo** icon. The queue opens empty.
+4. Click **Import .eml → Choose files**, select **email.eml**, and click **Open**.
+5. Review the original, optionally select Spam.org, then submit and confirm the simulated reports.
+
+Both macOS file dialogs are simulated. Save writes only the fictional message inside the temporary demo extension. Open passes that file to the extension’s regular import handler. The demo leaves your Downloads folder untouched and removes the export when it exits.
+
+## Playback and recording
+
+| Command | Result |
+| --- | --- |
+| `node demo/start.mjs gmail` | Manual walkthrough |
+| `node demo/start.mjs gmail --auto` | Automated walkthrough without recording |
+| `node demo/start.mjs gmail --record` | Automated walkthrough with a silent 1920 × 1080 MOV |
+
+Use Node 22+, Chrome for Testing, and Xcode Command Line Tools on macOS. Recording uses ScreenCaptureKit on macOS 15 or later. If prompted, grant the launching terminal or IDE permission in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen that app if macOS requests it, then rerun the command.
+
+Both automated modes locate the pinned toolbar icon and move the Mac pointer. Leave the mouse and windows alone for about 35–45 seconds. Only the demo receives clicks. The browser is centered at 1920 × 1080 or scaled down to fit the display at 16:9. Allow at least 775 points of height for the review window.
+
+Both automated modes hold the final result for about three seconds and close the demo automatically. Recording includes the demo browser, its popup, and the pointer. It starts before the first action and saves the movie before the browser closes. Ctrl+C during playback cancels the take. Manual mode stays open until you quit.
+
+Movies stay under `demo/recordings/`. Each scenario uses its own highest existing take number plus one, starting at 001. Removing the newest take makes its number available again. Gaps below the highest number are skipped.
+
+Walkthroughs live in `scenarios/`. Register new scenario modules in `cli.mjs`. Adjust shared review pauses in `play.mjs` and pointer motion in `motion.mjs`. Run `node --test demo/record.test.mjs` to check file numbering and command validation.

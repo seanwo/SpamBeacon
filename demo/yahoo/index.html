@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<title>Inbox · Yahoo Mail demo</title>
+<link rel="stylesheet" href="mail.css">
+<script defer src="message.js"></script>
+<script defer src="mail.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo"><b>yahoo<i>!</i></b>mail</div>
+  <div class="search"><button id="chip" hidden>Spam　×</button><input type="search" placeholder="Search your mail" aria-label="Search your mail"><i data-icon="filter"></i><span data-icon="search"></span></div>
+  <small>Give feedback</small><span class="pill"><b>y+</b> Go ad-free</span><span class="pill" data-icon="home">Home</span><span class="user">S</span>
+</header>
+<nav>
+  <div class="compose" data-icon="edit">New message</div>
+  <div class="account"><b class="avatar">S</b><span>alex@example.invalid</span></div>
+  <hr>
+  <button id="inbox" data-icon="inbox">Inbox</button>
+  <div data-icon="mail">Unread</div><div data-icon="star">Starred</div>
+  <hr>
+  <div data-icon="send">Sent</div><div data-icon="draft">Drafts</div><div data-icon="calendar">Scheduled</div>
+  <hr>
+  <div data-icon="trash">Trash</div><button id="spam" aria-label="Spam" data-icon="spam">Spam</button><div data-icon="archive">Archive</div>
+  <hr>
+  <div class="folders" data-icon="folder">Folders <span>⌃</span></div>
+  <div data-icon="plus">New Folder</div><hr class="short"><div data-icon="more">More</div>
+  <div class="storage" data-icon="cloud">Storage</div>
+</nav>
+<main>
+  <section id="list">
+    <div id="notice" hidden>Messages in your spam folder are deleted automatically after 30 days. <b>Empty spam</b></div>
+    <div class="tools"><i class="box"></i>﹀<i data-icon="filter"></i></div>
+    <div id="rows"></div>
+  </section>
+  <section id="reading" hidden>
+    <div class="toolbar">
+      <button id="back" data-icon="back">Back</button>
+      <i data-icon="trash"></i><i data-icon="inbox"></i><i data-icon="reply"></i><i data-icon="forward"></i>
+      <i data-icon="mail"></i><i data-icon="star"></i><i data-icon="folder"></i><i data-icon="spam"></i>
+      <div class="actions">
+        <button id="more" data-icon="more" aria-label="More" aria-expanded="false" aria-controls="menu"></button>
+        <div id="menu" hidden>
+          <div data-icon="archive">Archive</div><div data-icon="print">Print</div>
+          <a id="original" href="raw.html" target="_blank" rel="noopener" data-icon="draft">View raw message</a>
+          <div data-icon="contact">Add sender to contacts</div>
+        </div>
+      </div>
+      <span>↑　 ↓</span><button id="close" aria-label="Close">×</button>
+    </div>
+    <h1><span id="subject"></span><small data-icon="folder">Spam</small></h1>
+    <div class="sender"><b class="avatar">VC</b><div><strong id="from"></strong><div>To: me · Wed, Jul 8 at 10:32 AM ﹀</div></div></div>
+    <article></article>
+    <footer><span class="pill" data-icon="reply">Reply</span><span class="pill" data-icon="forward">Forward</span></footer>
+  </section>
+</main>
+<aside><div><i data-icon="calendar"></i><i data-icon="star"></i><i data-icon="contact"></i><span>More　﹀</span></div></aside>
+</body></html>

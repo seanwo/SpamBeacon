@@ -9,7 +9,7 @@
 *.key
 *.pem
 node_modules/
-
-# Local Codex instructions and session journal
+/demo/.build/
+/demo/recordings/
 /AGENTS.md
 /SESSION.md
