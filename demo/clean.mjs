@@ -1,3 +1,4 @@
+import {parseTake} from './takes.mjs';
 import {lstatSync,readdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -32,10 +33,9 @@ function regularPath(name,directory=false){
 
 export function recordingFiles(ids){
   if(!regularPath('recordings',true))return [];
-  return readdirSync(join(root,'recordings')).filter(name=>{
-    const match=/^([a-z0-9]+)-[0-9]{3,}\.(mov|json)$/.exec(name);
-    return match&&ids.includes(match[1]);
-  }).map(name=>'recordings/'+name);
+  return readdirSync(join(root,'recordings'))
+    .filter(name=>ids.includes(parseTake(name)?.id))
+    .map(name=>'recordings/'+name);
 }
 
 export function clean(names,dryRun){

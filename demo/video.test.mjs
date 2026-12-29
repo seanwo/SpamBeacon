@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fps,latestTake,planVideo,videoInputs} from './video/plan.mjs';
+import {latestTake} from './takes.mjs';
+import {fps,planVideo,videoInputs} from './video/plan.mjs';
 import {ffmpegArgs,soundtrack} from './video/encode.mjs';
 import {chapters} from './compositions/chapters.mjs';
 
@@ -56,8 +57,9 @@ test('edit lists reference generated artwork and reject invalid timing',()=>{
   const store=edit('store');
   store.scenes[3].overlays[0].duration=30;
   assert.throws(()=>planVideo(store,takes),/overlay timing/);
-  store.scenes[1].clips[0].to='missing';
-  assert.throws(()=>planVideo(store,takes),/Invalid clip/);
+  const missingMarker=edit('store');
+  missingMarker.scenes[1].clips[0].to='missing';
+  assert.throws(()=>planVideo(missingMarker,takes),/Invalid clip/);
 });
 
 test('combined builds share takes and refresh only missing artwork unless rebuilding',t=>{
@@ -96,4 +98,37 @@ test('music trims to the planned duration and repeats with a crossfade only when
     assert.ok(graph.includes('afade=t=out:st='+(plan.total/fps-3)+':d=3'));
     assert.ok(args.includes('[music]'));
   }
+});
+
+test('preflight rejects malformed edits before requesting recordings, even with cached artwork',t=>{
+  const folder=mkdtempSync(join(tmpdir(),'video-check-'));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  mkdirSync(join(folder,'video'));
+  writeFileSync(join(folder,'video/custom.png'),'cached');
+  for(const [change,error] of [
+    [e=>e.scenes.at(-1).image='custom.png',/Unknown video graphic/],
+    [e=>delete e.scenes[3].overlays[0].image,/missing.*scene 4/],
+    [e=>e.scenes[3].overlays[0].duration=30,/overlay timing/],
+    [e=>e.scenes[3].recording='gmial',/Unknown scenario/],
+    [e=>e.scenes[3].clips=[],/Missing clips/],
+    [e=>e.scenes[3].clips[0].duration=-1,/Invalid clip/],
+    [e=>e.scenes[3].transition='other',/Invalid scene transition/],
+    [e=>e.transitions.end.duration=20,/Invalid scene transition/],
+    [e=>delete e.transitions,/Unsupported transition/]
+  ]){
+    const store=edit('store');
+    change(store);
+    assert.throws(()=>videoInputs([edit('tutorial'),store],folder,false),error);
+  }
+});
+
+test('tutorial alone requests the store opening for its thumbnail and validates the source',()=>{
+  const tutorial=edit('tutorial');
+  assert.equal(tutorial.thumbnail,'store-opening.png');
+  assert.equal(edit('store').thumbnail,tutorial.thumbnail);
+  const {graphics}=videoInputs([tutorial],'.',true);
+  assert.ok(graphics.has('video/store-opening.png'));
+  assert.ok(graphics.has('video/tutorial-opening.png'));
+  tutorial.thumbnail='../custom.png';
+  assert.throws(()=>videoInputs([tutorial],'.',true),/Unknown thumbnail/);
 });

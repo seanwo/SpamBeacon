@@ -13,6 +13,8 @@ node_modules/
 /demo/music/
 /demo/recordings/
 /demo/screenshots/
-/demo/videos/
+/demo/videos/*
+!/demo/videos/store-youtube.md
+!/demo/videos/tutorial-youtube.md
 /AGENTS.md
 /SESSION.md

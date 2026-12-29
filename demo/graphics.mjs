@@ -1,3 +1,4 @@
+import {videos,titlePath,chapterPath,videoPaths} from './video/art.mjs';
 import {chapters,renderChapter} from './compositions/chapters.mjs';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -113,19 +114,12 @@ async function compose(chrome,name,capture){
 }
 
 const tilesSpec=[['small',440,280],['marquee',1400,560]];
-const videos=['tutorial','store'];
 const storeNames=['review','add','batch','confirm','results'];
-const storePaths=(name,index)=>['store/raw/'+name+'.png','store/'+String(index+1).padStart(2,'0')+'-'+name+'.png'];
-const titlePath=(video,kind)=>'video/'+video+'-'+kind+'.png';
+const storePath=(name,index)=>'store/'+String(index+1).padStart(2,'0')+'-'+name+'.png';
 const tilePath=name=>'store/'+name+'-tile.png';
-const chapterPath=asset=>'video/'+asset.file+'.png';
 
-const videoPaths=[
-  ...videos.flatMap(video=>['opening','closing'].map(kind=>titlePath(video,kind))),
-  ...chapters.map(chapterPath)
-];
 export const groups=new Map([
-  ['--store',[...storeNames.flatMap(storePaths),...tilesSpec.map(([name])=>tilePath(name))]],
+  ['--store',[...storeNames.map(storePath),...tilesSpec.map(([name])=>tilePath(name))]],
   ['--video',[...videoPaths,'video/tutorial-preview.png','video/store-preview.png','video/information-preview.png']]
 ]);
 
@@ -152,8 +146,7 @@ async function storeScreenshots(chrome,demo){
   const images=[];
   const captures={review,add,batch,confirm,results};
   for(const [index,name] of storeNames.entries()){
-    const [raw,store]=storePaths(name,index);
-    images.push([raw,captures[name]],[store,await compose(chrome,name,captures[name])]);
+    images.push([storePath(name,index),await compose(chrome,name,captures[name])]);
   }
   return images;
 }
@@ -189,11 +182,7 @@ async function chapterArt(chrome,needed){
   return images;
 }
 
-export async function generate(mode,needed=new Set(videoPaths)){
-  if(mode==='--video'){
-    if(!needed.size)return;
-    for(const path of needed)if(!videoPaths.includes(path))throw Error('Unknown video graphic '+path);
-  }
+async function withBrowser(render){
   const executable=chromeExecutable();
   const demo=await prepareDemo({id:'review',background:'setup'},{marketing:true});
   try{
@@ -202,23 +191,37 @@ export async function generate(mode,needed=new Set(videoPaths)){
       {stdio:['ignore','ignore','ignore','pipe','pipe']});
     const closed=once(browser,'close');
     try{
-      const chrome=connect(browser);
-      const images=[];
-      if(mode==='--store'){
-        images.push(...await storeScreenshots(chrome,demo),...await promoTiles(chrome));
-      }else{
-        for(const kind of ['opening','closing'])images.push(...await titleCards(chrome,kind,needed));
-        images.push(...await chapterArt(chrome,needed));
-      }
-      for(const [name,data] of images){
-        const file=join(output,name);
-        mkdirSync(dirname(file),{recursive:true});
-        writeFileSync(file,data);
-        console.log('Saved',file);
-      }
+      return await render(connect(browser),demo);
     }finally{
       browser.kill();
       await closed;
     }
   }finally{demo.close()}
+}
+
+function saveImages(images){
+  for(const [name,data] of images){
+    const file=join(output,name);
+    mkdirSync(dirname(file),{recursive:true});
+    writeFileSync(file,data);
+    console.log('Saved',file);
+  }
+}
+
+export async function generateStoreGraphics(){
+  const images=await withBrowser(async(chrome,demo)=>[
+    ...await storeScreenshots(chrome,demo),...await promoTiles(chrome)
+  ]);
+  saveImages(images);
+}
+
+export async function generateVideoGraphics(needed=new Set(videoPaths)){
+  if(!needed.size)return;
+  for(const path of needed)if(!videoPaths.includes(path))throw Error('Unknown video graphic '+path);
+  const images=await withBrowser(async chrome=>[
+    ...await titleCards(chrome,'opening',needed),
+    ...await titleCards(chrome,'closing',needed),
+    ...await chapterArt(chrome,needed)
+  ]);
+  saveImages(images);
 }

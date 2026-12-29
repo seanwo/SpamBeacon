@@ -1,32 +1,32 @@
+import {videos} from './video/art.mjs';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync} from 'node:fs';
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {clean,cleanupArgs} from './clean.mjs';
-import {fps,latestTake,planVideo,videoInputs} from './video/plan.mjs';
-import {generate} from './graphics.mjs';
+import {latestTake} from './takes.mjs';
+import {fps,planVideo,videoInputs} from './video/plan.mjs';
+import {generateVideoGraphics} from './graphics.mjs';
 import {encode,soundtrack} from './video/encode.mjs';
 
 const help=`Usage: node demo/video.mjs <tutorial | store | all> [--rebuild]
        node demo/video.mjs <tutorial | store | all> --clean [--dry-run]
 
-  Build 1080p MP4s in demo/videos/ with FFmpeg and FFprobe.
+  Build 1080p MP4s and matching PNG thumbnails in demo/videos/ with FFmpeg and FFprobe.
   Set musicFile in each edit list to a local demo/music/ filename or null for silence.
   Reuse the newest complete MOV/JSON pairs and existing video graphics.
   Generate missing inputs only. Recording moves the mouse on macOS.
   --rebuild  Record fresh takes and regenerate graphics for the selected videos.
-  --clean    Remove only the selected MP4s and exit.
+  --clean    Remove the selected MP4s and their thumbnails.
   --dry-run  Preview cleanup without deleting files.`;
 
 const root=fileURLToPath(new URL('.',import.meta.url));
-const videos=['tutorial','store'];
 
 function recordings(ids,refresh){
   const folder=join(root,'recordings');
   mkdirSync(folder,{recursive:true});
   const takes=new Map();
   for(const id of ids){
-    if(!/^[a-z]+$/.test(id)||id==='all')throw Error('Invalid scenario '+id);
     let take=refresh?null:latestTake(folder,id);
     if(!take){
       execFileSync(process.execPath,[join(root,'recordings.mjs'),id,'--record'],{stdio:'inherit'});
@@ -41,22 +41,34 @@ function recordings(ids,refresh){
 
 async function build(selected,refresh){
   for(const tool of ['ffmpeg','ffprobe'])execFileSync(tool,['-version'],{stdio:'ignore'});
-  const edits=selected.map(id=>JSON.parse(readFileSync(join(root,'video',id+'.json'),'utf8')));
-  const music=edits.map(edit=>soundtrack(edit,join(root,'music')));
-  const {ids,graphics}=videoInputs(edits,join(root,'screenshots'),refresh);
+  const jobs=selected.map(id=>{
+    const edit=JSON.parse(readFileSync(join(root,'video',id+'.json'),'utf8'));
+    return {id,edit,music:soundtrack(edit,join(root,'music'))};
+  });
+  const {ids,graphics}=videoInputs(jobs.map(job=>job.edit),join(root,'screenshots'),refresh);
   const takes=recordings(ids,refresh);
-  const plans=edits.map(edit=>planVideo(edit,takes));
-  await generate('--video',graphics);
+  for(const job of jobs)job.plan=planVideo(job.edit,takes);
+  await generateVideoGraphics(graphics);
+  renderVideos(jobs);
+}
+
+const thumbnailName=id=>id+'-thumbnail.png';
+
+function renderVideos(jobs){
+  const art=join(root,'screenshots/video');
   const folder=join(root,'videos');
   mkdirSync(folder,{recursive:true});
   const temp=mkdtempSync(join(folder,'.render-'));
   try{
-    for(const [i,id] of selected.entries()){
+    for(const {id,edit,plan,music} of jobs){
       const name=id+'.mp4';
-      console.log('Rendering',name,(plans[i].total/fps).toFixed(2),'seconds');
-      encode(plans[i],join(root,'screenshots/video'),join(temp,name),music[i]);
+      console.log('Rendering',name,(plan.total/fps).toFixed(2),'seconds');
+      const thumbnail=thumbnailName(id);
+      copyFileSync(join(art,edit.thumbnail),join(temp,thumbnail));
+      encode(plan,art,join(temp,name),music);
       renameSync(join(temp,name),join(folder,name));
-      console.log('Saved',join(folder,name));
+      renameSync(join(temp,thumbnail),join(folder,thumbnail));
+      console.log('Saved',join(folder,name),'and',thumbnail);
     }
   }finally{rmSync(temp,{recursive:true,force:true})}
 }
@@ -69,7 +81,11 @@ async function main(args){
   if(!(id==='all'||videos.includes(id))||!(scope.length===1||(!cleaning&&scope.length===2&&option==='--rebuild')))
     throw Error(help);
   const selected=id==='all'?videos:[id];
-  if(cleaning)return clean(selected.map(name=>'videos/'+name+'.mp4'),dryRun);
+  if(cleaning){
+    const files=selected.flatMap(name=>['videos/'+name+'.mp4','videos/'+thumbnailName(name)]);
+    if(id==='all')files.push('videos/youtube-thumbnail.png');
+    return clean(files,dryRun);
+  }
   await build(selected,option==='--rebuild');
 }
 

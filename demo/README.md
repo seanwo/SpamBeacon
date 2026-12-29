@@ -4,7 +4,7 @@ See the [marketing style guide](marketing/README.md) for shared colors, typograp
 
 From the repository root, run `node demo/recordings.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` with `--record` or `--clean`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
 
-All `--record` scenarios and store screenshots (including raw captures) use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
+All `--record` scenarios and store screenshots use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
 
 ## Build the videos
 
@@ -12,9 +12,11 @@ From the project root, run `node demo/video.mjs all` to build both 1920 × 1080 
 
 Each build reuses the highest numbered MOV with a matching JSON marker file for each required scenario. Missing pairs trigger recording, which moves the pointer and requires macOS screen recording access. Existing cards and overlays are reused. Only missing graphics are generated. Add `--rebuild` to record fresh takes and regenerate all graphics used by the selected videos. A combined build records shared scenarios once.
 
-Use `node demo/screenshots.mjs --video` to refresh just the video graphics after editing artwork. The video generator renders and checks each movie before replacing its previous output in `demo/videos/tutorial.mp4` or `demo/videos/store.mp4`. Both outputs are ignored by Git. See [Video edit lists](#video-edit-lists) for timing controls.
+Run `node demo/screenshots.mjs all` to regenerate store and video graphics together. Use `node demo/screenshots.mjs --video` to refresh just the video graphics after editing artwork. The video generator renders and checks each movie before replacing its previous output in `demo/videos/tutorial.mp4` or `demo/videos/store.mp4`. Each build also copies the graphic named by `thumbnail` in its edit list to `demo/videos/store-thumbnail.png` or `demo/videos/tutorial-thumbnail.png`. Both currently use `store-opening.png`. Git ignores the MP4s and PNGs. See [Video edit lists](#video-edit-lists) for timing controls.
 
 ## Cleanup
+
+Run `./demo/cleanup.sh` to clear all generated recordings, markers, screenshots, video graphics, both MP4s, and their thumbnails. Preview with `./demo/cleanup.sh --dry-run`. Music, edit lists, and YouTube upload notes are preserved.
 
 Run these from the repository root. Remove `--dry-run` to perform the cleanup. Cleanup exits without launching the browser or regenerating assets.
 
@@ -22,10 +24,10 @@ Run these from the repository root. Remove `--dry-run` to perform the cleanup. C
 | --- | --- |
 | `node demo/recordings.mjs gmail --clean --dry-run` | All Gmail takes. Substitute any scenario name. |
 | `node demo/recordings.mjs all --clean --dry-run` | All scenarios’ numbered movies and markers |
-| `node demo/screenshots.mjs --store --clean --dry-run` | Five store images, their raw captures, and both promotional tiles |
+| `node demo/screenshots.mjs --store --clean --dry-run` | Five store images and both promotional tiles |
 | `node demo/screenshots.mjs --video --clean --dry-run` | Openings, endings, chapter cards, overlays, and preview sheets |
-| `node demo/screenshots.mjs --clean --dry-run` | All of the graphics groups above |
-| `node demo/video.mjs tutorial --clean --dry-run` | `demo/videos/tutorial.mp4`. Use `store` or `all` for the store MP4 or both outputs. |
+| `node demo/screenshots.mjs all --clean --dry-run` | All of the graphics groups above |
+| `node demo/video.mjs tutorial --clean --dry-run` | Tutorial MP4 and thumbnail. Use `store` for the store pair or `all` for both pairs and the old shared thumbnail. |
 
 All cleanup takes effect immediately without `--dry-run`. Recording cleanup includes orphaned movies and markers. Video cleanup leaves graphics, edit lists, and recordings intact.
 
@@ -33,15 +35,15 @@ All cleanup takes effect immediately without `--dry-run`. Recording cleanup incl
 
 Run `node demo/screenshots.mjs --store` to refresh all five screenshots and both promotional tiles. This uses headless Chrome for Testing with a disposable demo profile and simulated services. It captures the expanded Paste source panel, then imports the repository's fictional `sample.eml` through the current review page, waits for the import notice to clear, and leaves the message pending. For the batch view, it adds the fictional Proton voucher and waits for the notice and card highlights to clear. For the confirmation view, it selects Spam.org for the voucher and captures the dialog. For the results view, it checks that the demo blocks external connections, confirms the batch using simulated services, and captures two submitted messages. No reports leave the demo.
 
-| Overlay | Clean capture | Store artwork (1280 × 800) |
-| --- | --- | --- |
-| [Review queue](compositions/review.html) | `store/raw/review.png` (1040 × 1486) | `store/01-review.png` |
-| [Add messages](compositions/add.html) | `store/raw/add.png` (1040 × 1486) | `store/02-add.png` |
-| [Batch reporting](compositions/batch.html) | `store/raw/batch.png` (1040 × 1486) | `store/03-batch.png` |
-| [Confirm submission](compositions/confirm.html) | `store/raw/confirm.png` (1040 × 1486) | `store/04-confirm.png` |
-| [Submission results](compositions/results.html) | `store/raw/results.png` (1040 × 1486) | `store/05-results.png` |
+| Overlay | Store artwork (1280 × 800) |
+| --- | --- |
+| [Review queue](compositions/review.html) | `store/01-review.png` |
+| [Add messages](compositions/add.html) | `store/02-add.png` |
+| [Batch reporting](compositions/batch.html) | `store/03-batch.png` |
+| [Confirm submission](compositions/confirm.html) | `store/04-confirm.png` |
+| [Submission results](compositions/results.html) | `store/05-results.png` |
 
-Each store run replaces the generated PNGs under `demo/screenshots/store/`, which Git ignores. Edit [store.css](compositions/store.css) for shared screenshot layout and [brand.css](marketing/brand.css) for marketing styles.
+The generator keeps intermediate captures in memory. Each store run replaces the generated PNGs under `demo/screenshots/store/`, which Git ignores. Edit [store.css](compositions/store.css) for shared screenshot layout and [brand.css](marketing/brand.css) for marketing styles.
 
 ## API key setup
 

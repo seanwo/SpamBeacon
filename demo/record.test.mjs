@@ -14,7 +14,8 @@ import * as paste from './scenarios/paste.mjs';
 import * as proton from './scenarios/proton.mjs';
 import * as yahoo from './scenarios/yahoo.mjs';
 import * as gmail from './scenarios/gmail.mjs';
-import {nextTake,saveTake,timeline} from './record.mjs';
+import {nextTake,parseTake} from './takes.mjs';
+import {saveTake,timeline} from './record.mjs';
 
 test('number after the highest remaining Gmail take',()=>{
   for(const [numbers,next] of [
@@ -55,6 +56,7 @@ test('recorder waits for readiness and finalization, then discards cancelled tak
   t.after(()=>rmSync(folder,{recursive:true,force:true}));
   const module=join(folder,'record.mjs'),output=join(folder,'recordings');
   copyFileSync(new URL('./record.mjs',import.meta.url),module);
+  copyFileSync(new URL('./takes.mjs',import.meta.url),join(folder,'takes.mjs'));
   mkdirSync(join(folder,'.build'));
   mkdirSync(output);
   writeFileSync(join(folder,'.build','recorder'),`#!/bin/sh
@@ -82,6 +84,11 @@ echo 12.75 > "$6.duration"
   await assert.rejects(recordTake(browser,frame,setup,async()=>{}),/Recorder terminated by SIGTERM/);
   writeFileSync(join(folder,'.build','recorder'),'#!/bin/sh\nexit 7\n');
   await assert.rejects(recordTake(browser,frame,setup,async()=>{}),/Recorder exited with code 7/);
+  for(const [phase,ready] of [['startup',''],['shutdown','echo ready']]){
+    writeFileSync(join(folder,'.build','recorder'),'#!/bin/sh\n'+ready+'\nexec sleep 10\n');
+    await assert.rejects(recordTake(browser,frame,setup,async()=>{},{[phase]:100}),new RegExp('timed out during '+phase));
+    assert.equal(browser.listenerCount('exit'),0);
+  }
   assert.deepEqual(readdirSync(output).sort(),['gmail-001.json','gmail-001.mov']);
 });
 
@@ -286,4 +293,12 @@ test('orphan marker files reserve their take number and failed movie publication
   assert.throws(()=>saveTake(join(folder,'missing.mov'),folder,'gmail',{start:0,end:1}),{code:'ENOENT'});
   assert.equal(readFileSync(previous,'utf8'),'preserve');
   assert.throws(()=>readFileSync(join(folder,'gmail-003.json')),{code:'ENOENT'});
+});
+
+test('reserve legacy filenames without selecting them for cleanup or rendering',()=>{
+  for(const name of ['gmail-4.mov','GMAIL-004.JSON']){
+    assert.equal(parseTake(name),undefined);
+    assert.equal(nextTake([name],'gmail'),'gmail-005.mov');
+  }
+  assert.deepEqual(parseTake('mail2-1000.mov'),{id:'mail2',number:1000,type:'mov'});
 });
