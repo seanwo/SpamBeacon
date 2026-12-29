@@ -5,22 +5,25 @@ import * as yahoo from './scenarios/yahoo.mjs';
 import * as spamcop from './scenarios/spamcop.mjs';
 import * as setup from './scenarios/setup.mjs';
 
-const defaultScenario=setup;
-const scenarios=[defaultScenario,gmail,outlook,yahoo,proton,spamcop];
+const scenarios=[setup,gmail,outlook,yahoo,proton,spamcop];
 
 export const help=`SpamBeacon local demo
-Usage: node demo/start.mjs [scenario] [--auto | --record]
+Usage: node demo/start.mjs <scenario> [--auto | --record]
+       node demo/start.mjs all --record
+       node demo/start.mjs --help
 
-Available scenarios: ${scenarios.map(p=>p.id).join(', ')} (default: ${defaultScenario.id})
+Available scenarios: ${scenarios.map(p=>p.id).join(', ')}
 
   No switch      Explore the demo manually. Quit the browser or press Ctrl+C.
   --auto         Play the walkthrough and close the demo.
   --record       Play, save a silent 1920 × 1080 movie, then close the demo.
+  all --record   Record each scenario separately in order. Only --record supports all.
   -h, --help     Show this help without opening Chrome.
 
 Examples:
-  node demo/start.mjs
-  node demo/start.mjs --record
+  node demo/start.mjs setup
+  node demo/start.mjs all --record
+  node demo/start.mjs setup --record
   node demo/start.mjs gmail --auto
   node demo/start.mjs gmail --record
   node demo/start.mjs outlook --record
@@ -42,9 +45,20 @@ export function parseArgs(args){
     }else{
       if(arg.startsWith('-'))throw Error('Unknown option '+arg);
       if(scenario)throw Error('Choose one scenario per run.');
-      scenario=scenarios.find(p=>p.id===arg.toLowerCase());
+      const id=arg.toLowerCase();
+      scenario=id==='all'?'all':scenarios.find(p=>p.id===id);
       if(!scenario)throw Error('Unknown scenario '+arg);
     }
   }
-  return {scenario:scenario??defaultScenario,mode};
+  if(!scenario)throw Error('Specify a scenario, for example setup or gmail.');
+  if(scenario==='all'&&mode!=='--record')throw Error('Use all with --record.');
+  return {scenario,mode};
+}
+
+export async function runScenarios({scenario},run){
+  if(scenario!=='all')return run(scenario);
+  for(const [index,item] of scenarios.entries()){
+    console.log(`[${index+1}/${scenarios.length}] ${item.name}`);
+    await run(item);
+  }
 }

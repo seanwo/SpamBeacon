@@ -1,11 +1,10 @@
 import {spawn} from 'node:child_process';
-import {existsSync,globSync} from 'node:fs';
-import {homedir} from 'node:os';
+import {chromeExecutable} from './chrome.mjs';
 import {prepareRecorder} from './record.mjs';
 import {play} from './play.mjs';
 import {compilePointer} from './motion.mjs';
 import {prepareDemo} from './prepare.mjs';
-import {parseArgs,help} from './cli.mjs';
+import {parseArgs,help,runScenarios} from './cli.mjs';
 
 let options;
 try{options=parseArgs(process.argv.slice(2))}
@@ -17,42 +16,56 @@ if(options.showHelp){
   console.log(help);
   process.exit(0);
 }
-const {scenario,mode}=options;
+const {mode}=options;
 const recording=mode==='--record';
 const playback=!!mode;
-const pattern=homedir()+'/Library/Caches/ms-playwright/chromium-*/chrome-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
-const chrome=process.env.DEMO_CHROME||globSync(pattern).sort().at(-1);
-if(!chrome||!existsSync(chrome))throw Error('Set DEMO_CHROME to the Chrome for Testing executable.');
+const chrome=chromeExecutable();
 if(recording)prepareRecorder();
-const demo=await prepareDemo(scenario);
-const helper=demo.profile+'/pointer';
-if(playback){
-  try{compilePointer(helper)}catch(error){demo.close();throw error}
-  demo.args.push('--remote-debugging-pipe','--enable-unsafe-extension-debugging');
+try{
+  await runScenarios(options,runScenario);
+}catch(error){
+  console.error('Demo stopped.',error.message);
+  process.exitCode=1;
 }
-const browser=spawn(chrome,[...demo.args,'--user-data-dir='+demo.profile,demo.url],{
-  stdio:playback?['ignore','ignore','ignore','pipe','pipe']:'ignore'
-});
-const stop=()=>browser.kill('SIGTERM');
-process.once('SIGINT',stop);
-process.once('SIGTERM',stop);
-browser.once('error',error=>{console.error(error.message);process.exitCode=1});
-browser.once('close',code=>{
-  demo.close();
-  if(code)process.exitCode=code;
-});
-if(playback){
+
+async function runScenario(scenario){
+  const demo=await prepareDemo(scenario,{marketing:recording});
   try{
-    await play(browser,demo,helper,recording);
-  }catch(error){
-    if(browser.exitCode===null&&!browser.killed){
-      console.error('Playback stopped.',error.message);
-      process.exitCode=1;
+    const helper=demo.profile+'/pointer';
+    if(playback){
+      compilePointer(helper);
+      demo.args.push('--remote-debugging-pipe','--enable-unsafe-extension-debugging');
+    }
+    const browser=spawn(chrome,[...demo.args,'--user-data-dir='+demo.profile,demo.url],{
+      stdio:playback?['ignore','ignore','ignore','pipe','pipe']:'ignore'
+    });
+    await runBrowser(browser,demo,helper);
+  }finally{demo.close()}
+}
+
+async function runBrowser(browser,demo,helper){
+  let interrupted=false,launchError;
+  const closed=new Promise(resolve=>browser.once('close',resolve));
+  browser.once('error',error=>{launchError=error});
+  const stop=()=>{
+    interrupted=true;
+    browser.kill('SIGTERM');
+  };
+  process.once('SIGINT',stop);
+  process.once('SIGTERM',stop);
+  try{
+    if(playback)await play(browser,demo,helper,recording);
+    else{
+      console.log(demo.scenario.instructions);
+      console.log('Quit the demo browser or press Ctrl+C here to end the session.');
     }
   }finally{
-    if(browser.exitCode===null&&!browser.killed)stop();
+    if(playback&&browser.exitCode===null&&!browser.killed)browser.kill('SIGTERM');
+    await closed;
+    process.off('SIGINT',stop);
+    process.off('SIGTERM',stop);
   }
-}else{
-  console.log(scenario.instructions);
-  console.log('Quit the demo browser or press Ctrl+C here to end the session.');
+  if(launchError)throw launchError;
+  if(interrupted&&playback)throw Error('Playback interrupted.');
+  if(browser.exitCode)throw Error('Chrome exited with code '+browser.exitCode);
 }

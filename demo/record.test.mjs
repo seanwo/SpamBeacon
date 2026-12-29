@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {parseArgs} from './cli.mjs';
+import {parseArgs,runScenarios} from './cli.mjs';
 import * as spamcop from './scenarios/spamcop.mjs';
 import * as setup from './scenarios/setup.mjs';
 import * as outlook from './scenarios/outlook.mjs';
@@ -38,7 +38,7 @@ test('saving a new take preserves existing files',t=>{
 
 test('retired and conflicting options fail before launch',()=>{
   const start=fileURLToPath(new URL('start.mjs',import.meta.url));
-  for(const args of [['--play'],['--auto','--record'],['bogus'],['gmail','gmail'],['../gmail']]){
+  for(const args of [['--play'],['--auto','--record'],['bogus'],['gmail','gmail'],['../gmail'],['all'],['all','--auto'],['gmail','all','--record']]){
     const result=spawnSync(process.execPath,[start,...args],{encoding:'utf8'});
     assert.equal(result.status,1);
     assert.match(result.stderr,/Usage/);
@@ -87,14 +87,39 @@ test('recordings are numbered independently per scenario',()=>{
   assert.equal(nextTake(files,'proton'),'proton-001.mov');
 });
 
-test('scenario selection and default work in each mode',()=>{
+test('each mode requires an explicit scenario',()=>{
   for(const mode of [undefined,'--auto','--record']){
     const args=mode?[mode]:[];
-    assert.deepEqual(parseArgs(args),{scenario:setup,mode});
+    assert.throws(()=>parseArgs(args),/Specify a scenario/);
     for(const scenario of [setup,gmail,outlook,yahoo,proton,spamcop]){
       assert.deepEqual(parseArgs([scenario.id,...args]),{scenario,mode});
     }
   }
+});
+
+test('all --record finishes each scenario before starting the next',async()=>{
+  const completed=[];
+  let active=false;
+  await runScenarios(parseArgs(['all','--record']),async scenario=>{
+    assert.equal(active,false);
+    active=true;
+    await Promise.resolve();
+    completed.push(scenario.id);
+    active=false;
+  });
+  assert.deepEqual(completed,['setup','gmail','outlook','yahoo','proton','spamcop']);
+});
+
+test('a stopped batch skips later scenarios and individual retakes stay separate',async()=>{
+  const attempted=[];
+  async function record(scenario){
+    attempted.push(scenario.id);
+    if(scenario===gmail)throw Error('cancelled');
+  }
+  await assert.rejects(runScenarios(parseArgs(['--record','all']),record),/cancelled/);
+  assert.deepEqual(attempted,['setup','gmail']);
+  await runScenarios(parseArgs(['outlook','--record']),record);
+  assert.deepEqual(attempted,['setup','gmail','outlook']);
 });
 
 test('help works without Chrome',()=>{
@@ -102,8 +127,26 @@ test('help works without Chrome',()=>{
   for(const args of [['-h'],['--help'],['gmail','--help']]){
     const result=spawnSync(process.execPath,[start,...args],{encoding:'utf8',env:{DEMO_CHROME:'/missing'}});
     assert.equal(result.status,0);
-    for(const term of ['[scenario]','default: setup','gmail','setup','outlook','yahoo','proton','spamcop','--auto','--record','--help','recordings/'])assert.ok(result.stdout.includes(term));
+    assert.doesNotMatch(result.stdout,/default: setup/);
+    for(const term of ['<scenario>','setup --record','gmail','setup','outlook','yahoo','proton','spamcop','--auto','--record','all --record','--help','recordings/'])assert.ok(result.stdout.includes(term));
   }
+});
+
+test('recordings and screenshots share a fixed version while previews use the project version',async()=>{
+  const {prepareDemo}=await import('./prepare.mjs');
+  const project=JSON.parse(readFileSync(new URL('../extension/manifest.json',import.meta.url),'utf8'));
+  const scenarios=[setup,gmail,outlook,yahoo,proton,spamcop,{id:'review',background:'setup'}];
+  for(const scenario of scenarios){
+    const demo=await prepareDemo(scenario,{marketing:true});
+    try{
+      const manifest=JSON.parse(readFileSync(join(demo.extension,'manifest.json'),'utf8'));
+      assert.equal(manifest.version,'1.0.0',scenario.id);
+    }finally{demo.close()}
+  }
+  const preview=await prepareDemo(setup);
+  try{
+    assert.equal(JSON.parse(readFileSync(join(preview.extension,'manifest.json'),'utf8')).version,project.version);
+  }finally{preview.close()}
 });
 
 test('Proton saves only the fictional export for this run and has no capture URL',async t=>{

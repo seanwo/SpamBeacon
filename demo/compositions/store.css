@@ -1,0 +1,17 @@
+body{margin:0}
+.sb-art{background-image:radial-gradient(ellipse at 78% 50%,#20605e 0%,transparent 56%)}
+.sb-art.sb-store{padding:28px 72px;grid-template-columns:minmax(0,1fr) 520px}
+.brand{display:flex;align-items:center;gap:14px;font-size:44px;font-weight:700;letter-spacing:-.035em}
+.brand img{width:88px;height:88px;margin-left:-10px}
+.sb-art .sb-headline{margin:32px 0;font-size:76px}
+h2{margin:0 0 12px;font-size:26px;font-weight:500;color:var(--sb-secondary)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:30px;font-weight:600}
+li{display:flex;align-items:center;gap:18px}
+li::before{content:"";width:19px;height:10px;margin:0 3px 6px;border:solid var(--sb-mint);border-width:0 0 4px 4px;transform:rotate(-45deg)}
+.sb-art .sb-copy{margin-top:32px}
+.sb-store .sb-window{max-height:744px;box-shadow:0 0 0 1px #ffffff38,0 12px 32px #03191f66}
+li::before{flex-shrink:0}
+.methods ul{padding-block:24px;gap:32px}
+.confirmation .sb-headline{margin-block:72px}
+.sb-art .reward{width:max-content;margin-block:48px}
+.reward svg{display:block;margin:24px auto 0}

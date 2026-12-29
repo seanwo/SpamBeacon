@@ -1,5 +1,14 @@
 // Chrome DevTools Protocol over private child-process pipes, no listening port.
+import {existsSync,globSync} from 'node:fs';
+import {homedir} from 'node:os';
 import {setTimeout as sleep} from 'node:timers/promises';
+
+export function chromeExecutable(){
+  const pattern=homedir()+'/Library/Caches/ms-playwright/chromium-*/chrome-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+  const chrome=process.env.DEMO_CHROME||globSync(pattern).sort().at(-1);
+  if(!chrome||!existsSync(chrome))throw Error('Set DEMO_CHROME to the Chrome for Testing executable.');
+  return chrome;
+}
 
 export async function until(read,description,timeout=8000){
   const end=Date.now()+timeout;
@@ -61,7 +70,7 @@ export function connect(browser){
       const {windowId}=await send('Browser.getWindowForTarget',{targetId});
       await send('Browser.setWindowBounds',{windowId,bounds});
     }
-    return {evaluate,setBounds,insertText:text=>call('Input.insertText',{text}),mouse:params=>call('Input.dispatchMouseEvent',params)};
+    return {evaluate,call,setBounds,insertText:text=>call('Input.insertText',{text}),mouse:params=>call('Input.dispatchMouseEvent',params)};
   }
   async function capture(url,id){
     const {targetId}=await target('tab',u=>u===url);
@@ -82,5 +91,9 @@ export function connect(browser){
       return await until(()=>inspector.evaluate(`document.body.innerText.includes('class_name=ToolbarActionView') && document.body.innerText`),'pinned extension icon');
     }finally{await send('Target.closeTarget',{targetId})}
   }
-  return {page,capture,target,toolbarTree};
+  async function openPage(url){
+    await send('Target.createTarget',{url});
+    return page(url);
+  }
+  return {page,openPage,capture,target,toolbarTree};
 }

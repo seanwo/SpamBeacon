@@ -2,11 +2,27 @@
 
 See the [marketing style guide](marketing/README.md) for shared colors, typography, and layouts.
 
-From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `spamcop` for the separate manual reporting flow. Omit the scenario to run setup. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` only with `--record`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+
+All `--record` scenarios and store screenshots (including raw captures) use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
+
+## Store screenshots
+
+Run `node demo/screenshots.mjs --store` to refresh all five screenshots. This uses headless Chrome for Testing with a disposable demo profile and simulated services. It captures the expanded Paste source panel, then imports the repository's fictional `sample.eml` through the current review page, waits for the import notice to clear, and leaves the message pending. For the batch view, it adds the fictional Proton voucher and waits for the notice and card highlights to clear. For the confirmation view, it selects Spam.org for the voucher and captures the dialog. For the results view, it checks that the demo blocks external connections, confirms the batch using simulated services, and captures two submitted messages. No reports leave the demo.
+
+| Overlay | Clean capture | Store artwork (1280 × 800) |
+| --- | --- | --- |
+| [Review queue](compositions/review.html) | `raw/review.png` (1040 × 1486) | `store/01-review.png` |
+| [Add messages](compositions/add.html) | `raw/add.png` (1040 × 1486) | `store/02-add.png` |
+| [Batch reporting](compositions/batch.html) | `raw/batch.png` (1040 × 1486) | `store/03-batch.png` |
+| [Confirm submission](compositions/confirm.html) | `raw/confirm.png` (1040 × 1486) | `store/04-confirm.png` |
+| [Submission results](compositions/results.html) | `raw/results.png` (1040 × 1486) | `store/05-results.png` |
+
+Each run replaces the PNGs under `demo/screenshots/`, which Git ignores. Edit [store.css](compositions/store.css) for shared screenshot layout and [brand.css](marketing/brand.css) for marketing styles.
 
 ## API key setup
 
-Run `node demo/start.mjs --auto` to rehearse or `node demo/start.mjs --record` to record a separate setup clip. Both use the same browser and popup dimensions as Gmail. The first recording is `demo/recordings/setup-001.mov`.
+Run `node demo/start.mjs setup --auto` to rehearse or `node demo/start.mjs setup --record` to record a separate setup clip. Both use the same browser and popup dimensions as Gmail. The first recording is `demo/recordings/setup-001.mov`.
 
 The walkthrough opens SpamBeacon from a blank page, accepts the first-use disclosure, and opens Settings. For each service it inserts a fictional key, selects **Remember on this device**, clicks **Save & Check Key**, and accepts the terms. It leaves webmail access unchecked and returns to an empty review queue.
 
@@ -74,15 +90,16 @@ The bundled page simulates a signed-in account. It uses only the fictional messa
 
 | Command | Result |
 | --- | --- |
+| `node demo/start.mjs all --record` | Record setup, Gmail, Outlook, Yahoo, Proton, and SpamCop in sequence as six separate movies |
 | `node demo/start.mjs gmail` | Manual walkthrough |
 | `node demo/start.mjs gmail --auto` | Automated walkthrough without recording |
 | `node demo/start.mjs gmail --record` | Automated walkthrough with a silent 1920 × 1080 MOV |
 
 Use Node 22+, Chrome for Testing, and Xcode Command Line Tools on macOS. Recording uses ScreenCaptureKit on macOS 15 or later. If prompted, grant the launching terminal or IDE permission in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen that app if macOS requests it, then rerun the command.
 
-Both automated modes locate the pinned toolbar icon and move the Mac pointer. Leave the mouse and windows alone for about 35–45 seconds. Only the demo receives clicks. The browser is centered at 1920 × 1080 or scaled down to fit the display at 16:9. Allow at least 775 points of height for the review window.
+Both automated modes locate the pinned toolbar icon and move the Mac pointer. Leave the mouse and windows alone for about 35–45 seconds per scenario. Only the demo receives clicks. The browser is centered at 1920 × 1080 or scaled down to fit the display at 16:9. Allow at least 775 points of height for the review window.
 
-Both automated modes hold the final result for about three seconds and close the demo automatically. Recording includes the demo browser, its popup, and the pointer. It starts before the first action and saves the movie before the browser closes. Ctrl+C during playback cancels the take. Manual mode stays open until you quit.
+Both automated modes hold the final result for about three seconds and close the demo automatically. Recording includes the demo browser, its popup, and the pointer. It starts before the first action and saves the movie before the browser closes. Ctrl+C during playback cancels the take. An interruption or error stops the batch and preserves completed movies. Run an individual scenario to retake it. Manual mode stays open until you quit.
 
 Movies stay under `demo/recordings/`. Each scenario uses its own highest existing take number plus one, starting at 001. Removing the newest take makes its number available again. Gaps below the highest number are skipped.
 

@@ -47,7 +47,7 @@ function positionDemoPopup(target){
   writeFileSync(path,"importScripts('popup.js');\n"+worker.replace(create,'openDemoPopup(tab.windowId,'));
 }
 
-function buildExtension(target,scenario,originalURL){
+function buildExtension(target,scenario,originalURL,marketing){
   mkdirSync(target);
   const aliases={'webmail.mjs':'readers.mjs','services.mjs':'registry.mjs'};
   for(const name of readdirSync(source)){
@@ -76,7 +76,7 @@ function buildExtension(target,scenario,originalURL){
     JSON.parse(readFileSync(join(source,'manifest.json')));
   const connections=scenario.exportMessage?"'self'":"'none'";
   const manifest={
-    manifest_version,version,author,icons,background,minimum_chrome_version,
+    manifest_version,version:marketing?'1.0.0':version,author,icons,background,minimum_chrome_version,
     name:'SpamBeacon Demo',description:'Local fictional mailbox. No live reporting.',
     action:{default_title:'SpamBeacon Demo — Capture'},
     permissions:['activeTab','scripting','storage'],
@@ -94,7 +94,7 @@ function pinAction(profile,extension){
   writeFileSync(join(dir,'Preferences'),JSON.stringify({extensions:{pinned_extensions:[id]}}));
 }
 
-export async function prepareDemo(scenario){
+export async function prepareDemo(scenario,{marketing=false}={}){
   const root=mkdtempSync(join(realpathSync(tmpdir()),'spambeacon-demo-'));
   const profile=join(root,'profile'),extension=join(root,'extension');
   const server=mailbox(join(demo,scenario.background??scenario.id),extension,scenario);
@@ -107,7 +107,7 @@ export async function prepareDemo(scenario){
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,host,resolve));
     const origin='http://'+host+':'+server.address().port;
     const originalURL=scenario.originalPath?origin+scenario.originalPath:null;
-    buildExtension(extension,scenario,originalURL);
+    buildExtension(extension,scenario,originalURL,marketing);
     pinAction(profile,extension);
     const args=['--use-mock-keychain','--no-first-run','--no-default-browser-check','--disable-infobars',
       '--disable-background-networking','--disable-sync','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',

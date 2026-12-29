@@ -11,5 +11,6 @@
 node_modules/
 /demo/.build/
 /demo/recordings/
+/demo/screenshots/
 /AGENTS.md
 /SESSION.md
