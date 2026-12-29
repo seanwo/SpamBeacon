@@ -12,7 +12,7 @@ Capture, paste, or import suspicious emails, review them, and submit reports to 
 
 <p align="center">
   <img src="docs/images/main.screenshot.webp" width="48%" alt="SpamBeacon review queue with one pending Spamhaus report and optional Spam.org and SpamCop controls">
-  <img src="docs/images/settings.screenshot.webp" width="48%" alt="SpamBeacon settings with Spamhaus and Spam.org API key controls and optional webmail access enabled for Gmail, Outlook.com, and Yahoo Mail">
+  <img src="docs/images/settings.screenshot.webp" width="48%" alt="SpamBeacon settings with Spamhaus and Spam.org API key controls and optional webmail access enabled for Gmail, Outlook, and Yahoo Mail">
 </p>
 
 ### Supported reporting services
@@ -64,16 +64,16 @@ Each message must include the complete original headers and body and be no large
 
 | Method | Compatibility |
 | --- | --- |
-| **Capture** | Gmail, Outlook.com (Hotmail), and Yahoo Mail |
+| **Capture** | Gmail, Outlook (including Hotmail), and Yahoo Mail |
 | **Paste source** | Any email provider or app that lets you copy the complete original message source |
-| **Import .eml** | Gmail, iCloud Mail, Outlook.com (Hotmail), Proton Mail, and any other provider or app that exports the complete original as a UTF-8 .eml file |
+| **Import .eml** | Gmail, iCloud Mail, Outlook, Proton Mail, and any other provider or app that exports the complete original as a UTF-8 .eml file |
 
 ### Capture from webmail
 
-Capture is available for Gmail, Outlook.com (Hotmail), and Yahoo Mail. Open the email and display the original message source.
+Capture is available for Gmail, Outlook, and Yahoo Mail. Open the email and display the original message source.
 
 - **Gmail** — Choose **⋮ → Show original** and stay on the new tab.
-- **Outlook.com (Hotmail)** — Choose **⋯ → View → View message source**.
+- **Outlook** — Choose **⋯ → View → View message source**.
 - **Yahoo Mail** — Choose **⋯ → View raw message**.
 
 Keep the source tab active and choose how to add the message to your queue.
@@ -97,7 +97,7 @@ You can use **Import .eml** with any email provider or app that lets you downloa
 
 - **Gmail** — Open the message and choose **⋮ → Download message**.
 - **iCloud Mail** — Open the message on iCloud.com and choose **⋯ → Download Message**.
-- **Outlook.com (Hotmail)** — Right-click the email and choose **Download**.
+- **Outlook** — Right-click the email and choose **Download**.
 - **Proton Mail** — Open the message and choose **⋯ → Export** under the sender’s details.
 
 Drag one or more `.eml` files into the review window, or click **Import .eml** → **Choose files**. If a multi-file import includes invalid files, select **Details** to see why.

@@ -8,9 +8,14 @@ SpamBeacon — Don’t Just Delete Spam. Report It.
 
 ## Description
 
-See how to report spam from Gmail, Outlook, and Yahoo Mail with SpamBeacon, a free Chrome extension. Review several messages in one window, choose where to report them, and confirm before sending.
+```text
+Already marked an email as spam? With SpamBeacon, you can also report it to organizations that help improve spam filters and stop spam at its source.
 
-You can also import a saved .eml file or paste the full original email source. Each report includes the entire email, so skip sensitive messages.
+See how this free Chrome extension works with Gmail, Outlook, and Yahoo Mail. Review multiple emails in one window, choose where to report them, and confirm before sending.
+
+Using Proton Mail or iCloud Mail? Import a saved email. You can also copy and paste the original email source from other email services.
+
+Each report includes the entire email, so skip sensitive messages.
 
 Free. No ads. No tracking.
 
@@ -20,16 +25,17 @@ https://seanwolabs.com/spambeacon/store
 Learn more
 https://seanwolabs.com/spambeacon
 
-You’ll need a free Spamhaus account and API key for the reporting workflow shown here. Spam.org is optional.
+To report to Spamhaus, create a free account and copy your API key into SpamBeacon’s Settings. Spam.org and SpamCop are optional. Spam.org needs its own account and API key. SpamCop only requires an account.
 
 SpamBeacon privacy policy
 https://seanwolabs.com/spambeacon/privacy
 
 Chapters
 00:00 Meet SpamBeacon
-00:13 Capture from Gmail, Outlook, and Yahoo Mail
-00:41 Import an .eml file or paste the original source
-00:55 Review and submit multiple reports
-01:06 Check results and open a dashboard
+00:13 Capture spam from Gmail, Outlook, and Yahoo Mail
+00:41 Import a saved email or copy and paste the original email source
+00:55 Choose where to send your reports
+01:06 See which reports went through
 
 Demonstrations use fictional emails and simulated reporting services to protect privacy and prevent unintended submissions.
+```

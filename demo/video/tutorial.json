@@ -2,6 +2,7 @@
   "thumbnail": "store-opening.png",
   "unit": "seconds",
   "musicFile": "Peaceful Journey Path - sparks on the horizon.mp3",
+  "youtubeAudioLibraryTrackId": "n0mUGjwWuBs",
   "musicGainDb": -6,
   "transitions": {
     "opening": { "type": "fadeFromBlack", "duration": 0.75 },

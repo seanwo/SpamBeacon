@@ -289,7 +289,7 @@ test('webmail headings and file size guidance match the supported providers and 
   assert.equal(els.yahooName.textContent,'Yahoo Mail');
   assert.equal(els.protonName.textContent,'Proton Mail');
   assert.equal(els.gmailName.textContent,'Gmail');
-  assert.equal(els.outlookName.textContent,'Outlook.com (Hotmail)');
+  assert.equal(els.outlookName.textContent,'Outlook');
   assert.equal(els.fileLimit.textContent,'150 KB');
   assert.equal(els.importLimit.textContent,'150 KB');
 });

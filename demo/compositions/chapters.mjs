@@ -1,13 +1,13 @@
 const tutorial=[
   ['accounts','Accounts and API keys'],
   ['setup','Setting up SpamBeacon'],
-  ['methods','Three ways to add messages'],
+  ['methods','Three ways to add emails'],
   ['gmail','Capturing spam from Gmail'],
   ['outlook','Capturing spam from Outlook'],
   ['yahoo','Capturing spam from Yahoo Mail'],
-  ['paste','Pasting an email’s original source'],
-  ['proton','Importing an .eml\u00a0file from Proton Mail'],
-  ['batch','Reporting multiple messages'],
+  ['paste','Copying and pasting the original email source'],
+  ['proton','Importing a saved email from Proton Mail'],
+  ['batch','Reporting multiple emails at once'],
   ['results','Reviewing your results'],
   ['spamcop','Reporting through SpamCop'],
   ['responsible','Reporting responsibly']
@@ -22,7 +22,7 @@ const information={
   methods:[
     ['Capture','Gmail, Outlook, and Yahoo Mail'],
     ['Paste source','Copy and paste the original email source'],
-    ['Import .eml','Choose a saved email file']
+    ['Import .eml','Choose a saved email']
   ],
   responsible:[
     ['Each report includes the complete original email.'],
@@ -35,8 +35,8 @@ const overlays=[
   ['gmail','Capture from Gmail.'],
   ['outlook','Capture from Outlook.'],
   ['yahoo','Capture from Yahoo Mail.'],
-  ['proton','Import a saved .eml file.'],
-  ['paste','Paste the original email source.'],
+  ['proton','Import a saved email.'],
+  ['paste','Copy and paste the original email source.'],
   ['batch','Report multiple emails at once.'],
   ['results','Nice Work!']
 ];

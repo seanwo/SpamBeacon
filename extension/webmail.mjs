@@ -4,7 +4,7 @@ const yahooRawPath=/^\/ws\/v3\/mailboxes\/@\.id==[^/]+\/messages\/@\.id==[^/]+\/
 export const webmailProviders=[
   {id:'gmail',name:'Gmail',origins:['https://mail.google.com']},
   {id:'icloud',name:'iCloud Mail',origins:[]}, // File import only.
-  {id:'outlook',name:'Outlook.com (Hotmail)',origins:[
+  {id:'outlook',name:'Outlook',origins:[
     'https://outlook.live.com','https://outlook.office.com','https://outlook.office365.com','https://outlook.cloud.microsoft'
   ]},
   {id:'yahoo',name:'Yahoo Mail',origins:['https://*.'+yahooHost]},

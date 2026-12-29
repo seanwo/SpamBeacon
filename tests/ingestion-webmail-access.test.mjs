@@ -132,7 +132,7 @@ test('provider approval resumes Capture once on the same tab and uses the grant 
   const tab={id:28};
   const calls=browser(ctx,tab);
   await els.capture.click();
-  assert.deepEqual(els.accessButtons.children.map(b=>b.textContent),['Gmail','Outlook.com (Hotmail)','Yahoo Mail']);
+  assert.deepEqual(els.accessButtons.children.map(b=>b.textContent),['Gmail','Outlook','Yahoo Mail']);
   assert.deepEqual(els.accessButtons.children.map(b=>b.disabled),[false,false,false]);
   assert.equal(els.accessTip.hidden,false);
   assert.deepEqual(ctx.permissions,[]);
