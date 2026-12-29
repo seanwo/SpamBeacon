@@ -2,9 +2,17 @@
 
 See the [marketing style guide](marketing/README.md) for shared colors, typography, and layouts.
 
-From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` with `--record` or `--clean`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+From the repository root, run `node demo/recordings.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` with `--record` or `--clean`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
 
 All `--record` scenarios and store screenshots (including raw captures) use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
+
+## Build the videos
+
+From the project root, run `node demo/video.mjs all` to build both 1920 × 1080 H.264 videos at 30 fps. Use `tutorial` or `store` in place of `all` to build one. Chrome for Testing is needed only to generate missing inputs or refresh them. Put FFmpeg with libx264 and FFprobe on your PATH.
+
+Each build reuses the highest numbered MOV with a matching JSON marker file for each required scenario. Missing pairs trigger recording, which moves the pointer and requires macOS screen recording access. Existing cards and overlays are reused. Only missing graphics are generated. Add `--rebuild` to record fresh takes and regenerate all graphics used by the selected videos. A combined build records shared scenarios once.
+
+Use `node demo/screenshots.mjs --video` to refresh just the video graphics after editing artwork. The video generator renders and checks each movie before replacing its previous output in `demo/videos/tutorial.mp4` or `demo/videos/store.mp4`. Both outputs are ignored by Git. See [Video edit lists](#video-edit-lists) for timing controls.
 
 ## Cleanup
 
@@ -12,41 +20,40 @@ Run these from the repository root. Remove `--dry-run` to perform the cleanup. C
 
 | Preview command | Scope |
 | --- | --- |
-| `node demo/start.mjs gmail --clean --dry-run` | All Gmail takes. Substitute any scenario name. |
-| `node demo/start.mjs all --clean --dry-run` | All scenarios’ numbered movies and markers |
-| `node demo/screenshots.mjs --store --clean --dry-run` | Five store images and their raw captures |
-| `node demo/screenshots.mjs --promo --clean --dry-run` | Both promotional tiles |
-| `node demo/screenshots.mjs --opening --clean --dry-run` | Both openings. Use `--closing` for both endings or `--chapters` for chapter cards, overlays, and preview sheets. |
+| `node demo/recordings.mjs gmail --clean --dry-run` | All Gmail takes. Substitute any scenario name. |
+| `node demo/recordings.mjs all --clean --dry-run` | All scenarios’ numbered movies and markers |
+| `node demo/screenshots.mjs --store --clean --dry-run` | Five store images, their raw captures, and both promotional tiles |
+| `node demo/screenshots.mjs --video --clean --dry-run` | Openings, endings, chapter cards, overlays, and preview sheets |
 | `node demo/screenshots.mjs --clean --dry-run` | All of the graphics groups above |
 | `node demo/video.mjs tutorial --clean --dry-run` | `demo/videos/tutorial.mp4`. Use `store` or `all` for the store MP4 or both outputs. |
 
-Recording cleanup asks you to type `DELETE` once after listing matches, including orphaned movies or markers. Graphics and MP4 cleanup take effect immediately without `--dry-run`. Video cleanup leaves graphics, edit lists, and recordings intact.
+All cleanup takes effect immediately without `--dry-run`. Recording cleanup includes orphaned movies and markers. Video cleanup leaves graphics, edit lists, and recordings intact.
 
 ## Store screenshots
 
-Run `node demo/screenshots.mjs --store` to refresh all five screenshots. This uses headless Chrome for Testing with a disposable demo profile and simulated services. It captures the expanded Paste source panel, then imports the repository's fictional `sample.eml` through the current review page, waits for the import notice to clear, and leaves the message pending. For the batch view, it adds the fictional Proton voucher and waits for the notice and card highlights to clear. For the confirmation view, it selects Spam.org for the voucher and captures the dialog. For the results view, it checks that the demo blocks external connections, confirms the batch using simulated services, and captures two submitted messages. No reports leave the demo.
+Run `node demo/screenshots.mjs --store` to refresh all five screenshots and both promotional tiles. This uses headless Chrome for Testing with a disposable demo profile and simulated services. It captures the expanded Paste source panel, then imports the repository's fictional `sample.eml` through the current review page, waits for the import notice to clear, and leaves the message pending. For the batch view, it adds the fictional Proton voucher and waits for the notice and card highlights to clear. For the confirmation view, it selects Spam.org for the voucher and captures the dialog. For the results view, it checks that the demo blocks external connections, confirms the batch using simulated services, and captures two submitted messages. No reports leave the demo.
 
 | Overlay | Clean capture | Store artwork (1280 × 800) |
 | --- | --- | --- |
-| [Review queue](compositions/review.html) | `raw/review.png` (1040 × 1486) | `store/01-review.png` |
-| [Add messages](compositions/add.html) | `raw/add.png` (1040 × 1486) | `store/02-add.png` |
-| [Batch reporting](compositions/batch.html) | `raw/batch.png` (1040 × 1486) | `store/03-batch.png` |
-| [Confirm submission](compositions/confirm.html) | `raw/confirm.png` (1040 × 1486) | `store/04-confirm.png` |
-| [Submission results](compositions/results.html) | `raw/results.png` (1040 × 1486) | `store/05-results.png` |
+| [Review queue](compositions/review.html) | `store/raw/review.png` (1040 × 1486) | `store/01-review.png` |
+| [Add messages](compositions/add.html) | `store/raw/add.png` (1040 × 1486) | `store/02-add.png` |
+| [Batch reporting](compositions/batch.html) | `store/raw/batch.png` (1040 × 1486) | `store/03-batch.png` |
+| [Confirm submission](compositions/confirm.html) | `store/raw/confirm.png` (1040 × 1486) | `store/04-confirm.png` |
+| [Submission results](compositions/results.html) | `store/raw/results.png` (1040 × 1486) | `store/05-results.png` |
 
-Each run replaces the PNGs under `demo/screenshots/`, which Git ignores. Edit [store.css](compositions/store.css) for shared screenshot layout and [brand.css](marketing/brand.css) for marketing styles.
+Each store run replaces the generated PNGs under `demo/screenshots/store/`, which Git ignores. Edit [store.css](compositions/store.css) for shared screenshot layout and [brand.css](marketing/brand.css) for marketing styles.
 
 ## API key setup
 
-Run `node demo/start.mjs setup --auto` to rehearse or `node demo/start.mjs setup --record` to record a separate setup clip. Both use the same browser and popup dimensions as Gmail. The first recording is `demo/recordings/setup-001.mov`.
+Run `node demo/recordings.mjs setup --auto` to rehearse or `node demo/recordings.mjs setup --record` to record a separate setup clip. Both use the same browser and popup dimensions as Gmail. The first recording is `demo/recordings/setup-001.mov`.
 
 The walkthrough opens SpamBeacon from a blank page, accepts the first-use disclosure, and opens Settings. For each service it inserts a fictional key, selects **Remember on this device**, clicks **Save & Check Key**, and accepts the terms. It leaves webmail access unchecked and returns to an empty review queue.
 
-For manual use, run `node demo/start.mjs setup` and use only the fictional keys printed by the launcher. Checks are simulated and the demo requests no real host permissions. The keys are stored in the disposable profile until the demo closes.
+For manual use, run `node demo/recordings.mjs setup` and use only the fictional keys printed by the launcher. Checks are simulated and the demo requests no real host permissions. The keys are stored in the disposable profile until the demo closes.
 
 ## Gmail
 
-Run `node demo/start.mjs gmail` for manual control.
+Run `node demo/recordings.mjs gmail` for manual control.
 
 1. Open **Spam** and select **Delivery Notifications**.
 2. Click the three dots beside the sender’s reply arrow and select **Show original**.
@@ -60,7 +67,7 @@ Quit the demo browser or press Ctrl+C in the terminal to remove the temporary pr
 
 ## Outlook
 
-Run `node demo/start.mjs outlook` for manual control, add `--auto` for playback, or add `--record` to save a separate clip starting at `demo/recordings/outlook-001.mov`.
+Run `node demo/recordings.mjs outlook` for manual control, add `--auto` for playback, or add `--record` to save a separate clip starting at `demo/recordings/outlook-001.mov`.
 
 1. Select **Junk Email** and open the first message from **Rewards Desk**.
 2. Use **…** in the message header, then **View → View message source**.
@@ -71,7 +78,7 @@ The inbox and remaining junk rows are fictional scenery. Only the local source d
 
 ## Yahoo Mail
 
-Run `node demo/start.mjs yahoo` for manual control. Add `--auto` for playback or `--record` to save a clip starting at `demo/recordings/yahoo-001.mov`.
+Run `node demo/recordings.mjs yahoo` for manual control. Add `--auto` for playback or `--record` to save a clip starting at `demo/recordings/yahoo-001.mov`.
 
 1. Select **Spam** and open the first message from **Vacation Club**.
 2. Click **…** in the toolbar above the subject and choose **View raw message**.
@@ -82,13 +89,13 @@ Only the first spam message opens. All mailbox content is fictional.
 
 ## Paste source
 
-Run `node demo/start.mjs paste` for a manual walkthrough. The inbox opens first and **Original Message** opens in the second tab. Recording waits for the second tab to load and gain focus. In **Original Message**, click **Copy to clipboard**. Close the **Original Message** tab with its **×** to return to **Inbox** before clicking the pinned **SpamBeacon Demo** icon. Expand **Paste source** and press ⌘V. The panel closes and one message appears in the queue.
+Run `node demo/recordings.mjs paste` for a manual walkthrough. The inbox opens first and **Original Message** opens in the second tab. Recording waits for the second tab to load and gain focus. In **Original Message**, click **Copy to clipboard**. Close the **Original Message** tab with its **×** to return to **Inbox** before clicking the pinned **SpamBeacon Demo** icon. Expand **Paste source** and press ⌘V. The panel closes and one message appears in the queue.
 
 With `--auto` or `--record`, playback simulates the clipboard in memory and sends a paste event to the focused field. It leaves the Mac clipboard untouched and stops with one pending message. Recordings start at `demo/recordings/paste-001.mov`.
 
 ## Proton Mail
 
-Run `node demo/start.mjs proton` manually, add `--auto` for playback, or use `--record` for a movie starting at `demo/recordings/proton-001.mov`.
+Run `node demo/recordings.mjs proton` manually, add `--auto` for playback, or use `--record` for a movie starting at `demo/recordings/proton-001.mov`.
 
 1. Open **Spam** and select the first message from **Prize Center**.
 2. Under the sender details, click **… → Export → Save**.
@@ -100,11 +107,11 @@ Both macOS file dialogs are simulated. Save writes only the fictional message in
 
 ## Batch reporting
 
-Run `node demo/start.mjs batch` and click the pinned **SpamBeacon Demo** icon. Add `--auto` to rehearse or `--record` to record automatically. The recording starts with three pending fictional messages. Expand and collapse the first original, select Spam.org for the first and third messages, and confirm three Spamhaus and two Spam.org reports. After the simulated submissions, review the results and hover over both Dashboard links. The demo keeps those destinations offline.
+Run `node demo/recordings.mjs batch` and click the pinned **SpamBeacon Demo** icon. Add `--auto` to rehearse or `--record` to record automatically. The recording starts with three pending fictional messages. Expand and collapse the first original, select Spam.org for the first and third messages, and confirm three Spamhaus and two Spam.org reports. After the simulated submissions, review the results and hover over both Dashboard links. The demo keeps those destinations offline.
 
 ## SpamCop
 
-Run `node demo/start.mjs spamcop` and click the pinned **SpamBeacon Demo** icon. With `--auto` or `--record`, playback starts with the review window already open over the setup background. Recordings start at `demo/recordings/spamcop-001.mov`.
+Run `node demo/recordings.mjs spamcop` and click the pinned **SpamBeacon Demo** icon. With `--auto` or `--record`, playback starts with the review window already open over the setup background. Recordings start at `demo/recordings/spamcop-001.mov`.
 
 1. Click **Prepare SpamCop** on the queued Bonus Desk message.
 2. In the prefilled tab, click **Process Spam** and wait seven seconds.
@@ -116,10 +123,10 @@ The bundled page simulates a signed-in account. It uses only the fictional messa
 
 | Command | Result |
 | --- | --- |
-| `node demo/start.mjs all --record` | Record setup, Gmail, Outlook, Yahoo, paste, Proton, batch, and SpamCop in sequence as eight separate movies |
-| `node demo/start.mjs gmail` | Manual walkthrough |
-| `node demo/start.mjs gmail --auto` | Automated walkthrough without recording |
-| `node demo/start.mjs gmail --record` | Automated walkthrough with a silent 1920 × 1080 MOV |
+| `node demo/recordings.mjs all --record` | Record setup, Gmail, Outlook, Yahoo, paste, Proton, batch, and SpamCop in sequence as eight separate movies |
+| `node demo/recordings.mjs gmail` | Manual walkthrough |
+| `node demo/recordings.mjs gmail --auto` | Automated walkthrough without recording |
+| `node demo/recordings.mjs gmail --record` | Automated walkthrough with a silent 1920 × 1080 MOV |
 
 Use Node 22+, Chrome for Testing, and Xcode Command Line Tools on macOS. Recording uses ScreenCaptureKit on macOS 15 or later. If prompted, grant the launching terminal or IDE permission in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen that app if macOS requests it, then rerun the command.
 
@@ -150,9 +157,9 @@ Walkthroughs live in `scenarios/`. Register new scenario modules in `cli.mjs`. A
 
 ## Video edit lists
 
-[The tutorial](video/tutorial.json) and [the store video](video/store.json) have separate edit lists. All times are in seconds. Music is deferred.
+[The tutorial](video/tutorial.json) and [the store video](video/store.json) have separate edit lists. All times are in seconds. Keep audio files in the Git-ignored `demo/music/` directory. Set each edit list’s `musicFile` to the filename alone, or leave it `null` for no assignment. Both videos can reference the same file. Set `musicGainDb` per video to adjust the level (default −6 dB). The encoder trims music to fit, crossfades repeats for up to three seconds, and fades in for one second and out for three. A missing assigned file stops the build before recording. Set `musicFile` to `null` to build without music.
 
 - Play scenes in order. Resolve image paths under `demo/screenshots/video/`. Use one matching MOV and JSON take per recording throughout a build.
 - Show still images for `duration`. Play each recording clip at normal speed from its named `from` marker up to the exclusive `to` marker or for the specified `duration`. Join clips with the `action` transition. If the video stream ends before its final marker, hold the last frame to that marker. A clip's `holdUntil` extends it to that total length by freezing its last frame.
-- Overlay times start at the beginning of the scene. Each overlay's duration includes both fades. Place transparent PNGs over the full frame and render the simulation notice as a discreet caption.
+- Overlay times start at the beginning of the scene. Each overlay's duration includes both fades. Place transparent PNGs over the full frame.
 - Use `opening` to enter the first scene, `closing` to enter the last, and `scene` for other changes unless a scene specifies its incoming `transition`. Apply `end` inside the final scene. Crossfade from the outgoing final frame over the beginning of the incoming scene. All transitions fit within the scene budgets.

@@ -1,5 +1,7 @@
 {
   "unit": "seconds",
+  "musicFile": "Eveningland - Nimbus.mp3",
+  "musicGainDb": -6,
   "transitions": {
     "opening": { "type": "fadeFromBlack", "duration": 0.5 },
     "scene": { "type": "crossfade", "duration": 0.3 },
@@ -23,8 +25,7 @@
         { "from": "capture", "duration": 3.5 }
       ],
       "overlays": [
-        { "image": "store/04-gmail.png", "start": 0.5, "duration": 4 },
-        { "text": "Simulated demonstration", "start": 5, "duration": 3.5 }
+        { "image": "store/04-gmail.png", "start": 0.5, "duration": 4 }
       ]
     },
     {

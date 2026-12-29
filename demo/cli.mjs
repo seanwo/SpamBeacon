@@ -11,10 +11,10 @@ import * as setup from './scenarios/setup.mjs';
 const scenarios=[setup,gmail,outlook,yahoo,paste,proton,batch,spamcop];
 
 export const help=`SpamBeacon local demo
-Usage: node demo/start.mjs <scenario> [--auto | --record]
-       node demo/start.mjs all --record
-       node demo/start.mjs <scenario | all> --clean [--dry-run]
-       node demo/start.mjs --help
+Usage: node demo/recordings.mjs <scenario> [--auto | --record]
+       node demo/recordings.mjs all --record
+       node demo/recordings.mjs <scenario | all> --clean [--dry-run]
+       node demo/recordings.mjs --help
 
 Available scenarios: ${scenarios.map(p=>p.id).join(', ')}
 
@@ -22,22 +22,22 @@ Available scenarios: ${scenarios.map(p=>p.id).join(', ')}
   --auto         Play the walkthrough and close the demo.
   --record       Play, save a silent 1920 × 1080 movie, then close the demo.
   all --record   Record each scenario separately in order.
-  --clean        List matching movies and markers, then ask for DELETE confirmation.
+  --clean        Delete matching movies and markers immediately.
   --dry-run      Preview cleanup without deleting files or prompting.
   -h, --help     Show this help without opening Chrome.
 
 Examples:
-  node demo/start.mjs setup
-  node demo/start.mjs all --record
-  node demo/start.mjs setup --record
-  node demo/start.mjs gmail --auto
-  node demo/start.mjs gmail --record
-  node demo/start.mjs outlook --record
-  node demo/start.mjs yahoo --record
-  node demo/start.mjs paste --record
-  node demo/start.mjs proton --record
-  node demo/start.mjs batch --record
-  node demo/start.mjs spamcop --record
+  node demo/recordings.mjs setup
+  node demo/recordings.mjs all --record
+  node demo/recordings.mjs setup --record
+  node demo/recordings.mjs gmail --auto
+  node demo/recordings.mjs gmail --record
+  node demo/recordings.mjs outlook --record
+  node demo/recordings.mjs yahoo --record
+  node demo/recordings.mjs paste --record
+  node demo/recordings.mjs proton --record
+  node demo/recordings.mjs batch --record
+  node demo/recordings.mjs spamcop --record
 
 Movies: demo/recordings/<scenario>-001.mov, -002.mov, ...
 Each movie has a matching .json file with editing markers in seconds.

@@ -39,7 +39,7 @@ test('saving a new take preserves existing files',t=>{
 });
 
 test('retired and conflicting options fail before launch',()=>{
-  const start=fileURLToPath(new URL('start.mjs',import.meta.url));
+  const start=fileURLToPath(new URL('recordings.mjs',import.meta.url));
   for(const args of [['--play'],['--auto','--record'],['bogus'],['gmail','gmail'],['../gmail'],['all'],['all','--auto'],['gmail','all','--record']]){
     const result=spawnSync(process.execPath,[start,...args],{encoding:'utf8'});
     assert.equal(result.status,1);
@@ -130,7 +130,7 @@ test('a stopped batch skips later scenarios and individual retakes stay separate
 });
 
 test('help works without Chrome',()=>{
-  const start=fileURLToPath(new URL('start.mjs',import.meta.url));
+  const start=fileURLToPath(new URL('recordings.mjs',import.meta.url));
   for(const args of [['-h'],['--help'],['gmail','--help']]){
     const result=spawnSync(process.execPath,[start,...args],{encoding:'utf8',env:{DEMO_CHROME:'/missing'}});
     assert.equal(result.status,0);

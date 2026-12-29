@@ -11,7 +11,7 @@ let options;
 try{
   options=parseArgs(process.argv.slice(2));
   if(options.mode==='--clean'){
-    await clean(recordingFiles(options.ids),options.dryRun);
+    clean(recordingFiles(options.ids),options.dryRun);
     process.exit(0);
   }
 }

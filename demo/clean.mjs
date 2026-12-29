@@ -1,7 +1,6 @@
 import {lstatSync,readdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createInterface} from 'node:readline';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 
@@ -39,22 +38,11 @@ export function recordingFiles(ids){
   }).map(name=>'recordings/'+name);
 }
 
-async function confirmRecordings(){
-  const lines=createInterface({input:process.stdin,output:process.stdout});
-  try{
-    console.log('Type DELETE to delete the listed recordings and markers. Anything else cancels.');
-    for await(const line of lines)return line==='DELETE';
-    return false;
-  }finally{lines.close()}
-}
-
-export async function clean(names,dryRun){
+export function clean(names,dryRun){
   const files=names.filter(name=>regularPath(name));
   if(!files.length)return console.log('No matching files.');
   for(const file of files)console.log(dryRun?'Would delete':'Selected','demo/'+file);
   if(dryRun)return;
-  if(files.some(file=>file.startsWith('recordings/'))&&!await confirmRecordings())
-    return console.log('Cancelled.');
   for(const file of files){
     if(regularPath(file))unlinkSync(join(root,file));
   }

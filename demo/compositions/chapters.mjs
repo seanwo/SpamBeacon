@@ -33,10 +33,10 @@ const information={
 
 const overlays=[
   ['gmail','Capture from Gmail.'],
-  ['outlook','Outlook, too.'],
-  ['yahoo','And Yahoo Mail.'],
-  ['proton','Using another email service?'],
-  ['paste','Or simply paste the source.'],
+  ['outlook','Capture from Outlook.'],
+  ['yahoo','Capture from Yahoo Mail.'],
+  ['proton','Import a saved .eml file.'],
+  ['paste','Paste the original email source.'],
   ['batch','Report multiple emails at once.'],
   ['results','Nice Work!']
 ];
@@ -44,7 +44,7 @@ const overlays=[
 const number=n=>String(n).padStart(2,'0');
 export const chapters=[
   ...tutorial.map(([id,title],i)=>({file:'tutorial/'+number(i+1)+'-'+id,title,chapter:number(i+1),rows:information[id]})),
-  {file:'store/03-methods',title:'Three easy ways to get started.'},
+  {file:'store/03-methods',title:'Report spam your way.'},
   ...overlays.map(([id,title],i)=>({file:'store/'+number(i+4)+'-'+id,title,overlay:true,star:id==='results'}))
 ];
 

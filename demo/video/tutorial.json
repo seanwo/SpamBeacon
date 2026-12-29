@@ -1,5 +1,7 @@
 {
   "unit": "seconds",
+  "musicFile": "Peaceful Journey Path - sparks on the horizon.mp3",
+  "musicGainDb": -6,
   "transitions": {
     "opening": { "type": "fadeFromBlack", "duration": 0.75 },
     "scene": { "type": "crossfade", "duration": 0.5 },
@@ -14,8 +16,7 @@
     { "image": "tutorial/02-setup.png", "duration": 2.5 },
     {
       "recording": "setup",
-      "clips": [{ "from": "start", "to": "end" }],
-      "overlays": [{ "text": "Simulated demonstration", "start": 0.75, "duration": 4 }]
+      "clips": [{ "from": "start", "to": "end" }]
     },
     { "image": "tutorial/03-methods.png", "duration": 8 },
     { "image": "tutorial/04-gmail.png", "duration": 2.5 },
