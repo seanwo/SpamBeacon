@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>SpamBeacon — Video openings and closings</title>
+<link rel="stylesheet" href="../marketing/brand.css">
+<style>
+  body{margin:0}
+  main{position:relative;overflow:hidden}
+  section{isolation:isolate}
+  /* Center the envelope at (58, 54.5) in the 128-unit logo. */
+  .beacon{position:relative;height:428px}
+  .beacon img{position:absolute;width:320px;left:calc(50% - 145px);top:78px}
+  .rings{
+    position:absolute;left:50%;top:214px;transform:translate(-50%,-50%);
+    fill:none;stroke:var(--sb-mint);stroke-width:3;
+    mask-image:linear-gradient(black 52%,transparent 68%);
+  }
+  .sb-title-card .sb-headline{font-size:124px;margin:36px 0 20px}
+  .subtitle{font-size:68px;line-height:1.15;letter-spacing:-.025em;font-weight:600;margin:0}
+  section{padding-bottom:48px}
+  section > [id]:not(:target),section:has(:target) > .intro{display:none}
+  section:has(.closing:target){padding-bottom:0}
+  .closing{display:grid;justify-items:center;gap:32px}
+  .closing svg{fill:#ffcc49;stroke:#ffcc49;stroke-width:4;stroke-linejoin:round}
+  .closing strong{font-size:56px;line-height:1.2;letter-spacing:-.02em}
+  .closing p:last-child{margin:0;font-size:44px}
+</style>
+<main class="sb-art sb-title-card">
+  <section>
+    <div class="beacon">
+      <svg class="rings" width="1920" height="1400" viewBox="-960 -700 1920 1400" aria-hidden="true">
+        <circle r="192" opacity=".36"/>
+        <circle r="246" opacity=".26"/>
+        <circle r="316" opacity=".18"/>
+        <circle r="404" opacity=".13"/>
+        <circle r="512" opacity=".09"/>
+        <circle r="644" opacity=".06"/>
+        <circle r="800" opacity=".04"/>
+      </svg>
+      <img src="../marketing/spambeacon.svg" alt="">
+    </div>
+    <h1 class="sb-headline">SpamBeacon</h1>
+    <p class="subtitle" id="store">Don’t just delete spam. <span class="sb-accent">Report it.</span></p>
+    <p class="intro subtitle sb-accent">Getting Started</p>
+    <div class="closing" id="tutorial-closing">
+      <p class="subtitle sb-accent">Thanks for making a difference!</p>
+      <svg width="80" height="80" viewBox="0 0 56 56" aria-hidden="true">
+        <path d="M28 4 35.5 19.5 53 22 40.5 34 43.5 51 28 43 12.5 51 15.5 34 3 22 20.5 19.5Z"/>
+      </svg>
+      <p>Helpful links in the video description.</p>
+    </div>
+    <div class="closing" id="store-closing">
+      <p class="subtitle sb-accent">Help fight spam.</p>
+      <strong>Free. No ads. No tracking.</strong>
+      <p>Get it on the Chrome Web Store.</p>
+    </div>
+  </section>
+</main>
+</html>

@@ -2,9 +2,25 @@
 
 See the [marketing style guide](marketing/README.md) for shared colors, typography, and layouts.
 
-From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` only with `--record`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` with `--record` or `--clean`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
 
 All `--record` scenarios and store screenshots (including raw captures) use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
+
+## Cleanup
+
+Run these from the repository root. Remove `--dry-run` to perform the cleanup. Cleanup exits without launching the browser or regenerating assets.
+
+| Preview command | Scope |
+| --- | --- |
+| `node demo/start.mjs gmail --clean --dry-run` | All Gmail takes. Substitute any scenario name. |
+| `node demo/start.mjs all --clean --dry-run` | All scenarios’ numbered movies and markers |
+| `node demo/screenshots.mjs --store --clean --dry-run` | Five store images and their raw captures |
+| `node demo/screenshots.mjs --promo --clean --dry-run` | Both promotional tiles |
+| `node demo/screenshots.mjs --opening --clean --dry-run` | Both openings. Use `--closing` for both endings or `--chapters` for chapter cards, overlays, and preview sheets. |
+| `node demo/screenshots.mjs --clean --dry-run` | All of the graphics groups above |
+| `node demo/video.mjs tutorial --clean --dry-run` | `demo/videos/tutorial.mp4`. Use `store` or `all` for the store MP4 or both outputs. |
+
+Recording cleanup asks you to type `DELETE` once after listing matches, including orphaned movies or markers. Graphics and MP4 cleanup take effect immediately without `--dry-run`. Video cleanup leaves graphics, edit lists, and recordings intact.
 
 ## Store screenshots
 
@@ -131,3 +147,12 @@ The shared reporting sequence is `queued`, `review`, `select-services`, `confirm
 Each scenario starts at 001 and increments the highest remaining MOV or JSON number. Delete both files of the newest take to reuse its number. Earlier gaps stay empty.
 
 Walkthroughs live in `scenarios/`. Register new scenario modules in `cli.mjs`. Adjust shared review pauses in `play.mjs` and pointer motion in `motion.mjs`. Run `node --test demo/record.test.mjs` to check file numbering and command validation.
+
+## Video edit lists
+
+[The tutorial](video/tutorial.json) and [the store video](video/store.json) have separate edit lists. All times are in seconds. Music is deferred.
+
+- Play scenes in order. Resolve image paths under `demo/screenshots/video/`. Use one matching MOV and JSON take per recording throughout a build.
+- Show still images for `duration`. Play each recording clip at normal speed from its named `from` marker up to the exclusive `to` marker or for the specified `duration`. Join clips with the `action` transition. If the video stream ends before its final marker, hold the last frame to that marker. A clip's `holdUntil` extends it to that total length by freezing its last frame.
+- Overlay times start at the beginning of the scene. Each overlay's duration includes both fades. Place transparent PNGs over the full frame and render the simulation notice as a discreet caption.
+- Use `opening` to enter the first scene, `closing` to enter the last, and `scene` for other changes unless a scene specifies its incoming `transition`. Apply `end` inside the final scene. Crossfade from the outgoing final frame over the beginning of the incoming scene. All transitions fit within the scene budgets.

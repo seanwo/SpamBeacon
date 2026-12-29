@@ -1,3 +1,4 @@
+import {cleanupArgs} from './clean.mjs';
 import * as gmail from './scenarios/gmail.mjs';
 import * as outlook from './scenarios/outlook.mjs';
 import * as paste from './scenarios/paste.mjs';
@@ -12,6 +13,7 @@ const scenarios=[setup,gmail,outlook,yahoo,paste,proton,batch,spamcop];
 export const help=`SpamBeacon local demo
 Usage: node demo/start.mjs <scenario> [--auto | --record]
        node demo/start.mjs all --record
+       node demo/start.mjs <scenario | all> --clean [--dry-run]
        node demo/start.mjs --help
 
 Available scenarios: ${scenarios.map(p=>p.id).join(', ')}
@@ -19,7 +21,9 @@ Available scenarios: ${scenarios.map(p=>p.id).join(', ')}
   No switch      Explore the demo manually. Quit the browser or press Ctrl+C.
   --auto         Play the walkthrough and close the demo.
   --record       Play, save a silent 1920 × 1080 movie, then close the demo.
-  all --record   Record each scenario separately in order. Only --record supports all.
+  all --record   Record each scenario separately in order.
+  --clean        List matching movies and markers, then ask for DELETE confirmation.
+  --dry-run      Preview cleanup without deleting files or prompting.
   -h, --help     Show this help without opening Chrome.
 
 Examples:
@@ -40,7 +44,16 @@ Each movie has a matching .json file with editing markers in seconds.
 Each scenario has its own sequence. Recording requires macOS screen capture access.
 Playback moves your pointer. API checks and reports are simulated.`;
 
+function parseCleanup(args){
+  const {scope,dryRun}=cleanupArgs(args);
+  const ids=scenarios.map(item=>item.id);
+  const id=scope[0]?.toLowerCase();
+  if(scope.length!==1||!(id==='all'||ids.includes(id)))throw Error('Choose one scenario or all.');
+  return {mode:'--clean',ids:id==='all'?ids:[id],dryRun};
+}
+
 export function parseArgs(args){
+  if(args.includes('--clean'))return parseCleanup(args);
   let scenario,mode;
   for(const arg of args){
     if(arg==='--help'||arg==='-h')return {showHelp:true};

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>SpamBeacon — Video chapters</title>
+<link rel="stylesheet" href="../marketing/brand.css">
+<style>
+  body{margin:0}
+  [hidden]{display:none!important}
+  .card{display:grid;justify-items:center;gap:42px}
+  .beacon{position:relative;width:256px;height:256px}
+  .beacon img{position:absolute;width:192px;left:41px;top:56.75px}
+  .beacon svg{position:absolute;inset:0;overflow:visible;fill:none;stroke:var(--sb-mint);stroke-width:2}
+  .number{display:flex;align-items:center;gap:24px;font-weight:650;font-size:32px;letter-spacing:.13em;text-transform:uppercase}
+  .number::before,.number::after{content:"";width:80px;height:2px;background:currentColor;opacity:.45}
+  .card .sb-headline{max-width:1280px;line-height:1.12}
+  .card:has(.details:not([hidden])){gap:30px;--sb-title:82px}
+  .details{margin-top:14px;font-size:40px}
+  .details div{display:flex;align-items:center;gap:40px;padding:18px 0}
+  .details div+div{border-top:1px solid #65e4bf40}
+  .details span:first-child:not(:only-child){width:275px;text-align:right}
+  .details span:first-child:not(:only-child),.details div:last-child span:only-child{
+    font-weight:650;color:var(--sb-mint)
+  }
+  .details span:nth-child(2){min-width:550px;text-align:left}
+  .details span:nth-child(3){font-size:34px;color:var(--sb-mist)}
+  .details span:only-child{margin:auto}
+  .sb-art.overlay{background:transparent;position:relative;width:1920px;height:1080px}
+  .caption{
+    position:absolute;left:96px;bottom:108px;box-sizing:border-box;max-width:550px;
+    display:flex;align-items:center;gap:18px;background:var(--sb-navy);
+    border-radius:18px;border-left:9px solid var(--sb-mint);padding:24px 34px;
+    box-shadow:0 6px 24px #061c2933;--sb-title:48px
+  }
+  .caption .sb-headline{line-height:1.12}
+  .caption svg{flex:none;fill:#ffcc49;stroke:#ffcc49;stroke-width:4;stroke-linejoin:round}
+</style>
+<main class="sb-art sb-title-card">
+  <section class="card">
+    <div class="beacon">
+      <svg width="256" height="256" viewBox="-128 -128 256 256" aria-hidden="true">
+        <circle r="118" opacity=".4"/>
+        <circle r="149" opacity=".2"/>
+        <circle r="187" opacity=".09"/>
+        <circle r="234" opacity=".04"/>
+      </svg>
+      <img src="../marketing/spambeacon.svg" alt="">
+    </div>
+    <div class="number sb-accent"></div>
+    <h1 class="sb-headline"></h1>
+    <div class="details" hidden></div>
+  </section>
+  <section class="caption" hidden>
+    <h1 class="sb-headline"></h1>
+    <svg hidden width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <path d="M28 4 35.5 19.5 53 22 40.5 34 43.5 51 28 43 12.5 51 15.5 34 3 22 20.5 19.5Z"/>
+    </svg>
+  </section>
+</main>
+</html>

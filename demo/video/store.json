@@ -1,0 +1,87 @@
+{
+  "unit": "seconds",
+  "transitions": {
+    "opening": { "type": "fadeFromBlack", "duration": 0.5 },
+    "scene": { "type": "crossfade", "duration": 0.3 },
+    "action": { "type": "cut", "duration": 0 },
+    "overlay": { "type": "fade", "duration": 0.3 },
+    "closing": { "type": "crossfade", "duration": 0.5 },
+    "end": { "type": "fadeToBlack", "duration": 1 }
+  },
+  "scenes": [
+    { "image": "store-opening.png", "duration": 5 },
+    {
+      "recording": "batch",
+      "clips": [{ "from": "start", "to": "review", "holdUntil": 4 }]
+    },
+    { "image": "store/03-methods.png", "duration": 4 },
+    {
+      "recording": "gmail",
+      "clips": [
+        { "from": "open-spam", "duration": 4.5 },
+        { "from": "open-menu", "duration": 4 },
+        { "from": "capture", "duration": 3.5 }
+      ],
+      "overlays": [
+        { "image": "store/04-gmail.png", "start": 0.5, "duration": 4 },
+        { "text": "Simulated demonstration", "start": 5, "duration": 3.5 }
+      ]
+    },
+    {
+      "recording": "outlook",
+      "clips": [
+        { "from": "show-original", "duration": 4.5 },
+        { "from": "capture", "duration": 3.5 }
+      ],
+      "overlays": [{ "image": "store/05-outlook.png", "start": 0.5, "duration": 4 }]
+    },
+    {
+      "recording": "yahoo",
+      "clips": [
+        { "from": "open-menu", "duration": 4.5 },
+        { "from": "capture", "duration": 3.5 }
+      ],
+      "overlays": [{ "image": "store/06-yahoo.png", "start": 0.5, "duration": 4 }]
+    },
+    {
+      "recording": "proton",
+      "clips": [
+        { "from": "export", "duration": 1.75 },
+        { "from": "save", "duration": 1.5 },
+        { "from": "import", "duration": 1.5 },
+        { "from": "choose-file", "duration": 1.25 },
+        { "from": "open-file", "duration": 2 }
+      ],
+      "overlays": [{ "image": "store/07-proton.png", "start": 0.5, "duration": 4 }]
+    },
+    {
+      "recording": "paste",
+      "clips": [
+        { "from": "copy", "duration": 2 },
+        { "from": "open-paste", "duration": 2 },
+        { "from": "paste", "duration": 2 }
+      ],
+      "overlays": [{ "image": "store/08-paste.png", "start": 0.5, "duration": 4 }]
+    },
+    {
+      "recording": "batch",
+      "clips": [
+        { "from": "select-services", "duration": 2 },
+        { "from": "select-last", "duration": 2 },
+        { "from": "confirm", "duration": 3 },
+        { "from": "submit", "duration": 4 }
+      ],
+      "overlays": [{ "image": "store/09-batch.png", "start": 0.5, "duration": 4 }]
+    },
+    {
+      "recording": "batch",
+      "transition": "action",
+      "clips": [
+        { "from": "results", "duration": 3 },
+        { "from": "dashboard", "duration": 4 }
+      ],
+      "overlays": [{ "image": "store/10-results.png", "start": 0.5, "duration": 6 }]
+    },
+    { "image": "store-closing.png", "duration": 10 }
+  ]
+}

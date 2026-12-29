@@ -1,3 +1,4 @@
+import {clean,recordingFiles} from './clean.mjs';
 import {spawn} from 'node:child_process';
 import {chromeExecutable,connect} from './chrome.mjs';
 import {prepareRecorder} from './record.mjs';
@@ -7,7 +8,13 @@ import {prepareDemo} from './prepare.mjs';
 import {parseArgs,help,runScenarios} from './cli.mjs';
 
 let options;
-try{options=parseArgs(process.argv.slice(2))}
+try{
+  options=parseArgs(process.argv.slice(2));
+  if(options.mode==='--clean'){
+    await clean(recordingFiles(options.ids),options.dryRun);
+    process.exit(0);
+  }
+}
 catch(error){
   console.error(error.message+'\n\n'+help);
   process.exit(1);

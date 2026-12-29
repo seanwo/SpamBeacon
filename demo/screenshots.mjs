@@ -1,3 +1,5 @@
+import {clean,cleanupArgs} from './clean.mjs';
+import {chapters,renderChapter} from './compositions/chapters.mjs';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -111,13 +113,36 @@ async function compose(chrome,name,capture){
   return screenshot(page,1280,800);
 }
 
+const tilesSpec=[['small',440,280],['marquee',1400,560]];
+const videos=['tutorial','store'];
+const storeNames=['review','add','batch','confirm','results'];
+const storePaths=(name,index)=>['raw/'+name+'.png','store/'+String(index+1).padStart(2,'0')+'-'+name+'.png'];
+const titlePath=(video,kind)=>'video/'+video+'-'+kind+'.png';
+const tilePath=name=>'promo/'+name+'-tile.png';
+const chapterPath=asset=>'video/'+asset.file+'.png';
+
+const groups=new Map([
+  ['--store',storeNames.flatMap(storePaths)],
+  ['--promo',tilesSpec.map(([name])=>tilePath(name))],
+  ['--opening',videos.map(video=>titlePath(video,'opening'))],
+  ['--closing',videos.map(video=>titlePath(video,'closing'))],
+  ['--chapters',[...chapters.map(chapterPath),'video/tutorial-preview.png','video/store-preview.png','video/information-preview.png']]
+]);
+
+async function cleanGraphics(args){
+  const {scope,dryRun}=cleanupArgs(args);
+  if(scope.length>1||scope.length&&!groups.has(scope[0]))throw Error('Choose one graphics group or omit it for all.');
+  const names=scope.length?groups.get(scope[0]):[...groups.values()].flat();
+  await clean(names.map(name=>'screenshots/'+name),dryRun);
+}
+
 async function promoTiles(chrome){
   const page=await chrome.openPage(new URL('./compositions/promo.html',import.meta.url).href);
   if(!await page.evaluate('document.images[0]?.naturalWidth'))throw Error('Missing promotional tile logo.');
   const tiles=[];
-  for(const [name,width,height] of [['small',440,280],['marquee',1400,560]]){
+  for(const [name,width,height] of tilesSpec){
     await viewport(page,width,height);
-    tiles.push([`promo/${name}-tile.png`,await screenshot(page,width,height)]);
+    tiles.push([tilePath(name),await screenshot(page,width,height)]);
   }
   return tiles;
 }
@@ -132,15 +157,44 @@ async function storeScreenshots(chrome,demo){
   const confirm=await captureConfirmation(page);
   const results=await captureResults(page);
   const images=[];
-  for(const [index,[name,capture]] of Object.entries({review,add,batch,confirm,results}).entries()){
-    const number=String(index+1).padStart(2,'0');
-    images.push([`raw/${name}.png`,capture],
-      [`store/${number}-${name}.png`,await compose(chrome,name,capture)]);
+  const captures={review,add,batch,confirm,results};
+  for(const [index,name] of storeNames.entries()){
+    const [raw,store]=storePaths(name,index);
+    images.push([raw,captures[name]],[store,await compose(chrome,name,captures[name])]);
   }
   return images;
 }
 
-async function generate(promoOnly){
+async function titleCards(chrome,kind){
+  const page=await chrome.openPage(new URL('./compositions/opening.html',import.meta.url).href);
+  await viewport(page,1920,1080);
+  if(!await page.evaluate('document.images[0]?.naturalWidth'))throw Error('Missing title card logo.');
+  const images=[];
+  for(const video of videos){
+    const hash=kind==='closing'?video+'-closing':video;
+    await page.evaluate(`location.hash='${hash}'`);
+    images.push([titlePath(video,kind),await screenshot(page,1920,1080)]);
+  }
+  return images;
+}
+
+async function chapterArt(chrome){
+  const page=await chrome.openPage(new URL('./compositions/chapters.html',import.meta.url).href);
+  await viewport(page,1920,1080);
+  await page.call('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:0}});
+  if(!await page.evaluate('document.images[0]?.naturalWidth'))throw Error('Missing chapter logo.');
+  const images=[];
+  for(const asset of chapters){
+    if(!await page.evaluate(`(${renderChapter})(${JSON.stringify(asset)})`))
+      throw Error('Check text fit for '+asset.file);
+    const png=await screenshot(page,1920,1080);
+    if(asset.overlay && png[25]!==6)throw Error('Missing alpha channel for '+asset.file);
+    images.push([chapterPath(asset),png]);
+  }
+  return images;
+}
+
+async function generate(mode){
   const executable=chromeExecutable();
   const demo=await prepareDemo({id:'review',background:'setup'},{marketing:true});
   try{
@@ -150,8 +204,11 @@ async function generate(promoOnly){
     const closed=once(browser,'close');
     try{
       const chrome=connect(browser);
-      const images=promoOnly?[]:await storeScreenshots(chrome,demo);
-      images.push(...await promoTiles(chrome));
+      const images=[];
+      if(mode==='--store')images.push(...await storeScreenshots(chrome,demo));
+      if(mode==='--opening'||mode==='--closing')images.push(...await titleCards(chrome,mode.slice(2)));
+      else if(mode==='--chapters')images.push(...await chapterArt(chrome));
+      else images.push(...await promoTiles(chrome));
       for(const [name,data] of images){
         const file=join(output,name);
         mkdirSync(dirname(file),{recursive:true});
@@ -166,10 +223,19 @@ async function generate(promoOnly){
 }
 
 const args=process.argv.slice(2);
-if(args.length<=1&&['--store','--promo'].includes(args[0]??'--store'))await generate(args[0]==='--promo');
+if(args.includes('--clean')){
+  try{await cleanGraphics(args)}
+  catch(error){console.error(error.message);process.exitCode=1}
+}else if(args.length<=1&&groups.has(args[0]??'--store'))await generate(args[0]??'--store');
 else{
-  console.log(`Usage: node demo/screenshots.mjs [--store | --promo]
+  console.log(`Usage: node demo/screenshots.mjs [--store | --promo | --opening | --closing | --chapters] [--clean [--dry-run]]
+  --clean  Remove only the selected group, or all generated graphics if omitted.
+           Store cleanup includes raw captures and leaves promotional tiles intact.
+  --dry-run  Preview cleanup without deleting files.
   --store  Render five store screenshots, clean captures, and both promotional tiles (default).
-  --promo  Render only the small (440 × 280) and marquee (1400 × 560) tiles.`);
+  --promo  Render only the small (440 × 280) and marquee (1400 × 560) tiles.
+  --opening  Render the tutorial and store opening cards (1920 × 1080).
+  --closing  Render the tutorial and store closing cards (1920 × 1080).
+  --chapters  Render 12 tutorial cards, one store card, and seven transparent overlays.`);
   if(args.length!==1||!['--help','-h'].includes(args[0]))process.exitCode=1;
 }

@@ -32,6 +32,21 @@ Use `sb-art sb-store` on the store canvas. Put the copy in one wrapper and the c
 
 Use `sb-art sb-title-card` with one centered copy wrapper for video. Both layouts share `sb-headline`, `sb-copy`, and optional `sb-accent`. Add `sb-light` to switch to the light palette.
 
+## Video openings and closings
+
+Run `node demo/screenshots.mjs --opening` to render `tutorial-opening.png` and `store-opening.png` under `demo/screenshots/video/`. Both use the [title card template](../compositions/opening.html) and shared vector logo. The opening uses a 124 px wordmark and 68 px supporting line to keep the brand prominent. The template defaults to the tutorial. Append `#store` to preview the store version.
+
+Keep the store tagline on one line with “Don’t just delete spam.” in white and “Report it.” in mint. The tutorial uses “Getting Started” in mint.
+
+Run `node demo/screenshots.mjs --closing` to render `tutorial-closing.png` and `store-closing.png` in the same directory. Preview them with `#tutorial-closing` and `#store-closing` on the shared template. Both are 1920 × 1080.
+
+## Chapter cards and overlays
+
+Run `node demo/screenshots.mjs --chapters` from the project root to generate 20 PNGs at 1920 × 1080 under `demo/screenshots/video/`. Edit the [titles and scene order](../compositions/chapters.mjs) or the [shared layout](../compositions/chapters.html) and rerun the command.
+
+- `tutorial/` contains 12 numbered chapter cards. Chapters 01, 03, and 12 include the information for those scenes. Use each once, without a separate title slide.
+- `store/` contains the scene 03 title card and transparent overlays for scenes 04–10. Align each overlay with the full video frame.
+
 ## Promotional tiles
 
 Run `node demo/screenshots.mjs --promo` from the project root to generate `small-tile.png` and `marquee-tile.png` under `demo/screenshots/promo/`. The `--store` run also includes both tiles.

@@ -1,0 +1,40 @@
+{
+  "unit": "seconds",
+  "transitions": {
+    "opening": { "type": "fadeFromBlack", "duration": 0.75 },
+    "scene": { "type": "crossfade", "duration": 0.5 },
+    "action": { "type": "cut", "duration": 0 },
+    "overlay": { "type": "fade", "duration": 0.3 },
+    "closing": { "type": "crossfade", "duration": 0.75 },
+    "end": { "type": "fadeToBlack", "duration": 1 }
+  },
+  "scenes": [
+    { "image": "tutorial-opening.png", "duration": 5 },
+    { "image": "tutorial/01-accounts.png", "duration": 12 },
+    { "image": "tutorial/02-setup.png", "duration": 2.5 },
+    {
+      "recording": "setup",
+      "clips": [{ "from": "start", "to": "end" }],
+      "overlays": [{ "text": "Simulated demonstration", "start": 0.75, "duration": 4 }]
+    },
+    { "image": "tutorial/03-methods.png", "duration": 8 },
+    { "image": "tutorial/04-gmail.png", "duration": 2.5 },
+    { "recording": "gmail", "clips": [{ "from": "start", "to": "end" }] },
+    { "image": "tutorial/05-outlook.png", "duration": 2.5 },
+    { "recording": "outlook", "clips": [{ "from": "start", "to": "end" }] },
+    { "image": "tutorial/06-yahoo.png", "duration": 2.5 },
+    { "recording": "yahoo", "clips": [{ "from": "start", "to": "end" }] },
+    { "image": "tutorial/07-paste.png", "duration": 2.5 },
+    { "recording": "paste", "clips": [{ "from": "start", "to": "end" }] },
+    { "image": "tutorial/08-proton.png", "duration": 2.5 },
+    { "recording": "proton", "clips": [{ "from": "start", "to": "end" }] },
+    { "image": "tutorial/09-batch.png", "duration": 2.5 },
+    { "recording": "batch", "clips": [{ "from": "start", "to": "results" }] },
+    { "image": "tutorial/10-results.png", "duration": 2.5 },
+    { "recording": "batch", "clips": [{ "from": "results", "to": "end" }] },
+    { "image": "tutorial/11-spamcop.png", "duration": 2.5 },
+    { "recording": "spamcop", "clips": [{ "from": "start", "to": "end" }] },
+    { "image": "tutorial/12-responsible.png", "duration": 10 },
+    { "image": "tutorial-closing.png", "duration": 6 }
+  ]
+}
