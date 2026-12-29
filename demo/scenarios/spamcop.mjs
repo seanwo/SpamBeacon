@@ -13,17 +13,24 @@ export async function beforePlayback({capture,url}){
   return review;
 }
 
-export async function afterOpen(review,cursor,{chrome}){
+export async function afterOpen(review,cursor,{chrome,mark}){
   const url=await review.evaluate('chrome.runtime.getURL("spamcop/spamcop.html")');
+  mark('prepare');
   await cursor.click(review,'.manualButton');
   const page=await chrome.page(url);
   await until(()=>page.evaluate('!!document.querySelector("#spam")?.value'),'prefilled message');
+  mark('prefilled');
   await pause(2800);
+  mark('process');
   await cursor.click(page,'#process');
   await until(()=>page.evaluate('!document.querySelector("#delay").hidden'),'processing delay');
+  mark('delay');
   await until(()=>page.evaluate('!document.querySelector("#review").hidden'),'recipient review',12000);
+  mark('review');
   await pause(5200);
+  mark('submit');
   await cursor.click(page,'#send');
   await until(()=>page.evaluate('!document.querySelector("#result").hidden && !document.querySelector("#spam").value'),'simulated receipt');
+  mark('results');
   await pause(3700);
 }

@@ -54,11 +54,13 @@ final class Recorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
         Task {
             do {
                 let asset = AVURLAsset(url: file)
+                let duration = try await asset.load(.duration).seconds
                 guard let track = try await asset.loadTracks(withMediaType: .video).first,
                       try await track.load(.naturalSize) == CGSize(width: 1920, height: 1080),
-                      try await asset.load(.duration).seconds > 0 else {
+                      duration.isFinite, duration > 0 else {
                     fail("The recording did not produce a valid 1920 × 1080 video.")
                 }
+                try String(duration).write(to: file.appendingPathExtension("duration"), atomically: true, encoding: .utf8)
                 exit(0)
             } catch { fail(error.localizedDescription) }
         }

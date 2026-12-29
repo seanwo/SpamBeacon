@@ -6,13 +6,15 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {parseArgs,runScenarios} from './cli.mjs';
+import * as batch from './scenarios/batch.mjs';
 import * as spamcop from './scenarios/spamcop.mjs';
 import * as setup from './scenarios/setup.mjs';
 import * as outlook from './scenarios/outlook.mjs';
+import * as paste from './scenarios/paste.mjs';
 import * as proton from './scenarios/proton.mjs';
 import * as yahoo from './scenarios/yahoo.mjs';
 import * as gmail from './scenarios/gmail.mjs';
-import {nextTake,saveTake} from './record.mjs';
+import {nextTake,saveTake,timeline} from './record.mjs';
 
 test('number after the highest remaining Gmail take',()=>{
   for(const [numbers,next] of [
@@ -30,7 +32,7 @@ test('saving a new take preserves existing files',t=>{
   const old=join(folder,'gmail-001.mov'),source=join(folder,'capture.mov');
   writeFileSync(old,'old');
   writeFileSync(source,'new');
-  const saved=saveTake(source,folder,'gmail');
+  const saved=saveTake(source,folder,'gmail',{start:0,end:1});
   assert.equal(saved,join(folder,'gmail-002.mov'));
   assert.equal(readFileSync(old,'utf8'),'old');
   assert.equal(readFileSync(saved,'utf8'),'new');
@@ -61,21 +63,26 @@ echo starting > "$6"
 echo ready
 read -r line || true
 echo finished >> "$6"
+echo 12.75 > "$6.duration"
 `,{mode:0o700});
   const {recordTake}=await import(pathToFileURL(module));
   const browser=Object.assign(new EventEmitter(),{pid:1});
   const frame={top:0,left:0,width:1920,height:1080};
-  await recordTake(browser,frame,gmail,async()=>{
+  await recordTake(browser,frame,gmail,async mark=>{
+    mark('capture');
     const [temp]=readdirSync(output);
     assert.equal(readFileSync(join(output,temp,'capture.mov'),'utf8').trim(),'starting');
   });
   assert.equal(readFileSync(join(output,'gmail-001.mov'),'utf8'),'starting\nfinished\n');
+  const data=JSON.parse(readFileSync(join(output,'gmail-001.json'),'utf8'));
+  assert.deepEqual(data,{scenario:'gmail',unit:'seconds',markers:{start:0,capture:data.markers.capture,end:12.75}});
+  assert.ok(data.markers.capture>=0 && data.markers.capture<12.75);
   await assert.rejects(recordTake(browser,frame,gmail,async()=>{throw Error('cancelled')}),/cancelled/);
   writeFileSync(join(folder,'.build','recorder'),'#!/bin/sh\necho ready\nkill -TERM $$\n');
   await assert.rejects(recordTake(browser,frame,setup,async()=>{}),/Recorder terminated by SIGTERM/);
   writeFileSync(join(folder,'.build','recorder'),'#!/bin/sh\nexit 7\n');
   await assert.rejects(recordTake(browser,frame,setup,async()=>{}),/Recorder exited with code 7/);
-  assert.deepEqual(readdirSync(output),['gmail-001.mov']);
+  assert.deepEqual(readdirSync(output).sort(),['gmail-001.json','gmail-001.mov']);
 });
 
 test('recordings are numbered independently per scenario',()=>{
@@ -91,7 +98,7 @@ test('each mode requires an explicit scenario',()=>{
   for(const mode of [undefined,'--auto','--record']){
     const args=mode?[mode]:[];
     assert.throws(()=>parseArgs(args),/Specify a scenario/);
-    for(const scenario of [setup,gmail,outlook,yahoo,proton,spamcop]){
+    for(const scenario of [setup,gmail,outlook,yahoo,paste,proton,batch,spamcop]){
       assert.deepEqual(parseArgs([scenario.id,...args]),{scenario,mode});
     }
   }
@@ -107,7 +114,7 @@ test('all --record finishes each scenario before starting the next',async()=>{
     completed.push(scenario.id);
     active=false;
   });
-  assert.deepEqual(completed,['setup','gmail','outlook','yahoo','proton','spamcop']);
+  assert.deepEqual(completed,['setup','gmail','outlook','yahoo','paste','proton','batch','spamcop']);
 });
 
 test('a stopped batch skips later scenarios and individual retakes stay separate',async()=>{
@@ -128,14 +135,14 @@ test('help works without Chrome',()=>{
     const result=spawnSync(process.execPath,[start,...args],{encoding:'utf8',env:{DEMO_CHROME:'/missing'}});
     assert.equal(result.status,0);
     assert.doesNotMatch(result.stdout,/default: setup/);
-    for(const term of ['<scenario>','setup --record','gmail','setup','outlook','yahoo','proton','spamcop','--auto','--record','all --record','--help','recordings/'])assert.ok(result.stdout.includes(term));
+    for(const term of ['<scenario>','setup --record','gmail','setup','outlook','yahoo','paste','proton','batch','spamcop','--auto','--record','all --record','--help','recordings/'])assert.ok(result.stdout.includes(term));
   }
 });
 
 test('recordings and screenshots share a fixed version while previews use the project version',async()=>{
   const {prepareDemo}=await import('./prepare.mjs');
   const project=JSON.parse(readFileSync(new URL('../extension/manifest.json',import.meta.url),'utf8'));
-  const scenarios=[setup,gmail,outlook,yahoo,proton,spamcop,{id:'review',background:'setup'}];
+  const scenarios=[setup,gmail,outlook,yahoo,paste,proton,batch,spamcop,{id:'review',background:'setup'}];
   for(const scenario of scenarios){
     const demo=await prepareDemo(scenario,{marketing:true});
     try{
@@ -206,4 +213,77 @@ test('SpamCop uses its own offline pages without replacing the production module
   assert.equal(manifest.optional_host_permissions,undefined);
   assert.match(manifest.content_security_policy.extension_pages,/connect-src 'none'/);
   assert.match(manifest.content_security_policy.extension_pages,/form-action 'none'/);
+});
+
+test('batch prepares three distinct fictional messages with offline reporting only',async t=>{
+  const {prepareDemo}=await import('./prepare.mjs');
+  const {createRow,findDuplicate}=await import('../extension/queue.mjs');
+  const {spamOrgMinBytes}=await import('../extension/limits.mjs');
+  const demo=await prepareDemo(batch);
+  t.after(demo.close);
+  const {target}=await import(join(demo.extension,'origin.mjs'));
+  assert.equal(target.originalURL,null);
+  const rows=[];
+  for(const raw of target.messages){
+    const row=createRow(raw,'paste');
+    assert.ok(row.bytes>=spamOrgMinBytes);
+    assert.ok(!findDuplicate(rows,raw,'paste'));
+    assert.match(row.from,/@example\.invalid>/);
+    rows.push(row);
+  }
+  assert.deepEqual(rows.map(row=>row.from.split(' <')[0]),['Rewards Center','Delivery Notifications','Vacation Club']);
+  const manifest=JSON.parse(readFileSync(join(demo.extension,'manifest.json'),'utf8'));
+  assert.match(manifest.content_security_policy.extension_pages,/connect-src 'none'/);
+  assert.equal(manifest.host_permissions,undefined);
+  assert.equal(manifest.optional_host_permissions,undefined);
+});
+
+test('paste opens a Gmail original alongside the inbox without capture or seeded messages',async t=>{
+  const {prepareDemo}=await import('./prepare.mjs');
+  const demo=await prepareDemo(paste);
+  t.after(demo.close);
+  const {target}=await import(join(demo.extension,'origin.mjs'));
+  assert.equal(target.originalURL,null);
+  assert.equal(target.messages,undefined);
+  const inbox=await fetch(demo.url);
+  assert.match(await inbox.text(),/Inbox · Gmail demo/);
+  assert.deepEqual(demo.tabs,[demo.url,new URL(gmail.originalPath,demo.url).href]);
+  const original=await fetch(demo.tabs[1]);
+  assert.match(await original.text(),/id="copy".*Copy to clipboard/);
+});
+
+test('paste targets the original tab close button using native window offsets',async()=>{
+  const {tabCloseButton}=await import('./frame.mjs');
+  const tree=`id=1 window (0, 0)-(1920, 1080)
++id=2 tab class_name=Tab name=Inbox name_from=attribute (80, 0)-(256, 41)
+++id=3 button class_name=TabCloseButton name=Close (214, 6)-(28, 28)
++id=4 tab class_name=Tab name=Original Message name_from=attribute (318, 0)-(256, 41)
+++id=5 group (5, 0)-(251, 41)
++++id=6 button class_name=TabCloseButton name=Close (209, 6)-(28, 28)`;
+  const frame={left:365,top:195};
+  assert.deepEqual(tabCloseButton(tree,frame,'Original Message'),{x:911,y:215});
+  assert.throws(()=>tabCloseButton(tree,frame,'Missing'),/Cannot locate/);
+});
+
+test('markers follow playback time from recorder readiness and end at the movie duration',()=>{
+  let clock=9000;
+  const {mark,finish}=timeline(()=>clock);
+  clock+=2123;
+  mark('open-message');
+  clock+=4356;
+  mark('capture');
+  assert.deepEqual(finish(10.25),{start:0,'open-message':2.123,capture:6.479,end:10.25});
+  for(const name of ['start','end','capture','bad key'])assert.throws(()=>mark(name),/marker/);
+  for(const duration of [NaN,Infinity,0,6])assert.throws(()=>finish(duration),/duration/);
+});
+
+test('orphan marker files reserve their take number and failed movie publication rolls back',t=>{
+  const folder=mkdtempSync(join(tmpdir(),'demo-pair-'));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const previous=join(folder,'gmail-002.json');
+  writeFileSync(previous,'preserve');
+  assert.equal(nextTake(['gmail-002.json'],'gmail'),'gmail-003.mov');
+  assert.throws(()=>saveTake(join(folder,'missing.mov'),folder,'gmail',{start:0,end:1}),{code:'ENOENT'});
+  assert.equal(readFileSync(previous,'utf8'),'preserve');
+  assert.throws(()=>readFileSync(join(folder,'gmail-003.json')),{code:'ENOENT'});
 });

@@ -49,7 +49,7 @@ export function pointer(path){
     if(Math.hypot(actual.x-end.x,actual.y-end.y)>6)
       throw Error('Pointer moved off target. Keep the mouse still during playback.');
   }
-  async function click(page,selector){
+  async function hover(page,selector){
     const query=JSON.stringify(selector);
     const rect=await until(()=>page.evaluate(`(()=>{
       const el=document.querySelector(${query});
@@ -64,10 +64,13 @@ export function pointer(path){
     await move({x:x+rect.left,y:y+rect.top},page,rect);
     if(!await page.evaluate(`document.querySelector(${query})?.contains(document.elementFromPoint(${x},${y}))`))
       throw Error('Control moved or obscured '+selector);
-    const event={x,y,button:'left',clickCount:1};
+    return {x,y};
+  }
+  async function click(page,selector){
+    const event={...await hover(page,selector),button:'left',clickCount:1};
     await page.mouse({...event,type:'mousePressed',buttons:1});
     await sleep(vary(76,119));
     await page.mouse({...event,type:'mouseReleased',buttons:0});
   }
-  return {position,move,click,close:()=>{if(!helper.stdin.writableEnded)helper.stdin.end()}};
+  return {position,move,hover,click,close:()=>{if(!helper.stdin.writableEnded)helper.stdin.end()}};
 }

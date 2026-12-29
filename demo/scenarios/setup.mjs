@@ -10,7 +10,8 @@ Use only these fictional keys:
 Spamhaus  ${demoKeys.spamhaus}
 Spam.org  ${demoKeys.spamorg}`;
 
-export function acquire({capture,url}){
+export function acquire({capture,url,mark}){
+  mark('open-extension');
   return capture(url);
 }
 
@@ -30,21 +31,28 @@ async function configure(page,cursor,service,prefix){
   await pause(1550);
 }
 
-export async function afterOpen(page,cursor){
+export async function afterOpen(page,cursor,{mark}){
   await until(()=>page.evaluate('document.querySelector("#firstUse").open'),'first-use disclosure');
+  mark('first-use');
   await pause(3250);
+  mark('accept');
   await cursor.click(page,'#agreePrivacy');
   await pause(1800);
+  mark('settings');
   await cursor.click(page,'#keyToggle');
   await pause(1800);
+  mark('spamhaus');
   await configure(page,cursor,'spamhaus','');
+  mark('spamorg');
   await configure(page,cursor,'spamorg','org');
   await until(()=>page.evaluate(`document.querySelectorAll('#keyPanels input:checked').length===4 &&
     document.querySelectorAll('#accessChoices input').length>0 &&
     !document.querySelector('#accessChoices input:checked')`),'saved preferences');
   await pause(1700);
+  mark('done');
   await cursor.click(page,'#done');
   await until(()=>page.evaluate(`!document.querySelector('#review').hidden &&
     document.querySelector('#count').textContent==='0'`),'empty review queue');
+  mark('ready');
   await pause(3200);
 }

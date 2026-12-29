@@ -2,7 +2,7 @@
 
 See the [marketing style guide](marketing/README.md) for shared colors, typography, and layouts.
 
-From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` only with `--record`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
+From the repository root, run `node demo/start.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` only with `--record`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
 
 All `--record` scenarios and store screenshots (including raw captures) use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
 
@@ -64,6 +64,12 @@ Run `node demo/start.mjs yahoo` for manual control. Add `--auto` for playback or
 
 Only the first spam message opens. All mailbox content is fictional.
 
+## Paste source
+
+Run `node demo/start.mjs paste` for a manual walkthrough. The inbox opens first and **Original Message** opens in the second tab. Recording waits for the second tab to load and gain focus. In **Original Message**, click **Copy to clipboard**. Close the **Original Message** tab with its **×** to return to **Inbox** before clicking the pinned **SpamBeacon Demo** icon. Expand **Paste source** and press ⌘V. The panel closes and one message appears in the queue.
+
+With `--auto` or `--record`, playback simulates the clipboard in memory and sends a paste event to the focused field. It leaves the Mac clipboard untouched and stops with one pending message. Recordings start at `demo/recordings/paste-001.mov`.
+
 ## Proton Mail
 
 Run `node demo/start.mjs proton` manually, add `--auto` for playback, or use `--record` for a movie starting at `demo/recordings/proton-001.mov`.
@@ -75,6 +81,10 @@ Run `node demo/start.mjs proton` manually, add `--auto` for playback, or use `--
 5. Review the original, optionally select Spam.org, then submit and confirm the simulated reports.
 
 Both macOS file dialogs are simulated. Save writes only the fictional message inside the temporary demo extension. Open passes that file to the extension’s regular import handler. The demo leaves your Downloads folder untouched and removes the export when it exits.
+
+## Batch reporting
+
+Run `node demo/start.mjs batch` and click the pinned **SpamBeacon Demo** icon. Add `--auto` to rehearse or `--record` to record automatically. The recording starts with three pending fictional messages. Expand and collapse the first original, select Spam.org for the first and third messages, and confirm three Spamhaus and two Spam.org reports. After the simulated submissions, review the results and hover over both Dashboard links. The demo keeps those destinations offline.
 
 ## SpamCop
 
@@ -90,17 +100,34 @@ The bundled page simulates a signed-in account. It uses only the fictional messa
 
 | Command | Result |
 | --- | --- |
-| `node demo/start.mjs all --record` | Record setup, Gmail, Outlook, Yahoo, Proton, and SpamCop in sequence as six separate movies |
+| `node demo/start.mjs all --record` | Record setup, Gmail, Outlook, Yahoo, paste, Proton, batch, and SpamCop in sequence as eight separate movies |
 | `node demo/start.mjs gmail` | Manual walkthrough |
 | `node demo/start.mjs gmail --auto` | Automated walkthrough without recording |
 | `node demo/start.mjs gmail --record` | Automated walkthrough with a silent 1920 × 1080 MOV |
 
 Use Node 22+, Chrome for Testing, and Xcode Command Line Tools on macOS. Recording uses ScreenCaptureKit on macOS 15 or later. If prompted, grant the launching terminal or IDE permission in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen that app if macOS requests it, then rerun the command.
 
-Both automated modes locate the pinned toolbar icon and move the Mac pointer. Leave the mouse and windows alone for about 35–45 seconds per scenario. Only the demo receives clicks. The browser is centered at 1920 × 1080 or scaled down to fit the display at 16:9. Allow at least 775 points of height for the review window.
+Both automated modes locate the pinned toolbar icon and move the Mac pointer. Leave the mouse and windows alone for about up to a minute per scenario. Only the demo receives clicks. The browser is centered at 1920 × 1080 or scaled down to fit the display at 16:9. Allow at least 775 points of height for the review window.
 
 Both automated modes hold the final result for about three seconds and close the demo automatically. Recording includes the demo browser, its popup, and the pointer. It starts before the first action and saves the movie before the browser closes. Ctrl+C during playback cancels the take. An interruption or error stops the batch and preserves completed movies. Run an individual scenario to retake it. Manual mode stays open until you quit.
 
-Movies stay under `demo/recordings/`. Each scenario uses its own highest existing take number plus one, starting at 001. Removing the newest take makes its number available again. Gaps below the highest number are skipped.
+### Recording markers
+
+Each completed recording saves a matched pair in `demo/recordings/`, such as `gmail-001.mov` and `gmail-001.json`. Both videos use the same timing data. Manual runs and `--auto` leave no files. Older movies keep their original names and need a new take to get markers.
+
+The JSON contains `scenario`, `unit` (seconds), and a `markers` object mapping names to times. `start` is zero. Playback uses elapsed time from recorder readiness, rounded to milliseconds. Action markers include the pointer approach. State markers such as `queued` and `results` follow the corresponding UI checks. `end` is the finalized movie duration. Check timing against the footage before making frame-level cuts.
+
+| Scenario | Markers between start and end |
+| --- | --- |
+| Setup | open-extension, first-use, accept, settings, spamhaus, spamorg, done, ready |
+| Gmail, Outlook, Yahoo | open-spam, open-message, open-menu, show-original, source-visible, capture, then the shared reporting sequence |
+| Paste | copy, close-original, open-extension, open-paste, paste, queued |
+| Proton | open-spam, open-message, open-menu, export, save, open-extension, import, choose-file, select-file, open-file, then the shared reporting sequence |
+| Batch | review, select-services, select-last, confirm, submit, results, dashboard, overview |
+| SpamCop | prepare, prefilled, process, delay, review, submit, results |
+
+The shared reporting sequence is `queued`, `review`, `select-services`, `confirm`, `submit`, and `results`. For example, use `start` through `end` for a full Gmail walkthrough or `open-message` through `review` for a capture highlight.
+
+Each scenario starts at 001 and increments the highest remaining MOV or JSON number. Delete both files of the newest take to reuse its number. Earlier gaps stay empty.
 
 Walkthroughs live in `scenarios/`. Register new scenario modules in `cli.mjs`. Adjust shared review pauses in `play.mjs` and pointer motion in `motion.mjs`. Run `node --test demo/record.test.mjs` to check file numbering and command validation.

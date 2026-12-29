@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>SpamBeacon — Promotional tiles</title>
+<link rel="stylesheet" href="../marketing/brand.css">
+<style>
+  body{margin:0}
+  svg{display:block;width:100vw;height:100vh;stroke:var(--sb-mint);stroke-width:2;fill:none}
+  .outer{display:none}
+  @media (min-aspect-ratio:2/1){
+    .outer{display:inline}
+    g:not(.outer) > circle:nth-child(2){opacity:.23}
+    g:not(.outer) > circle:nth-child(3){opacity:.18}
+    g:not(.outer) > circle:nth-child(4){opacity:.14}
+  }
+  /* Center the envelope at (58, 54.5) in the 128-unit SVG viewBox, leaving the badge offset. */
+  img{position:absolute;height:calc(100vh * 214 / 280);left:calc(50% - 100vh * 97 / 280);top:calc(100vh * 49 / 280)}
+</style>
+<body class="sb-art">
+<svg viewBox="0 0 440 280" aria-hidden="true">
+  <g transform="translate(220 140)">
+    <circle r="123" opacity=".29"/>
+    <circle r="151" opacity=".19"/>
+    <circle r="182" opacity=".12"/>
+    <circle r="216" opacity=".065"/>
+    <g class="outer">
+      <circle r="253" opacity=".105"/>
+      <circle r="293" opacity=".075"/>
+      <circle r="336" opacity=".05"/>
+    </g>
+  </g>
+</svg>
+<img src="../marketing/spambeacon.svg" alt="SpamBeacon">
+</body>
+</html>

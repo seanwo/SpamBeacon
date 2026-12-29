@@ -111,7 +111,36 @@ async function compose(chrome,name,capture){
   return screenshot(page,1280,800);
 }
 
-async function generate(){
+async function promoTiles(chrome){
+  const page=await chrome.openPage(new URL('./compositions/promo.html',import.meta.url).href);
+  if(!await page.evaluate('document.images[0]?.naturalWidth'))throw Error('Missing promotional tile logo.');
+  const tiles=[];
+  for(const [name,width,height] of [['small',440,280],['marquee',1400,560]]){
+    await viewport(page,width,height);
+    tiles.push([`promo/${name}-tile.png`,await screenshot(page,width,height)]);
+  }
+  return tiles;
+}
+
+async function storeScreenshots(chrome,demo){
+  const page=await openReview(chrome,demo.url);
+  const add=await capturePaste(page);
+  const review=await captureQueue(page,sample,1);
+  const voucher=join(dirname(demo.profile),'voucher.eml');
+  writeFileSync(voucher,exportMessage);
+  const batch=await captureQueue(page,voucher,2);
+  const confirm=await captureConfirmation(page);
+  const results=await captureResults(page);
+  const images=[];
+  for(const [index,[name,capture]] of Object.entries({review,add,batch,confirm,results}).entries()){
+    const number=String(index+1).padStart(2,'0');
+    images.push([`raw/${name}.png`,capture],
+      [`store/${number}-${name}.png`,await compose(chrome,name,capture)]);
+  }
+  return images;
+}
+
+async function generate(promoOnly){
   const executable=chromeExecutable();
   const demo=await prepareDemo({id:'review',background:'setup'},{marketing:true});
   try{
@@ -121,20 +150,8 @@ async function generate(){
     const closed=once(browser,'close');
     try{
       const chrome=connect(browser);
-      const page=await openReview(chrome,demo.url);
-      const add=await capturePaste(page);
-      const review=await captureQueue(page,sample,1);
-      const voucher=join(dirname(demo.profile),'voucher.eml');
-      writeFileSync(voucher,exportMessage);
-      const batch=await captureQueue(page,voucher,2);
-      const confirm=await captureConfirmation(page);
-      const results=await captureResults(page);
-      const images=[];
-      for(const [index,[name,capture]] of Object.entries({review,add,batch,confirm,results}).entries()){
-        const number=String(index+1).padStart(2,'0');
-        images.push([`raw/${name}.png`,capture],
-          [`store/${number}-${name}.png`,await compose(chrome,name,capture)]);
-      }
+      const images=promoOnly?[]:await storeScreenshots(chrome,demo);
+      images.push(...await promoTiles(chrome));
       for(const [name,data] of images){
         const file=join(output,name);
         mkdirSync(dirname(file),{recursive:true});
@@ -149,8 +166,10 @@ async function generate(){
 }
 
 const args=process.argv.slice(2);
-if(args.length===0||(args.length===1&&args[0]==='--store'))await generate();
+if(args.length<=1&&['--store','--promo'].includes(args[0]??'--store'))await generate(args[0]==='--promo');
 else{
-  console.log('Usage: node demo/screenshots.mjs [--store]\nRender the review queue, add messages, batch reporting, confirmation, and results store screenshots.');
+  console.log(`Usage: node demo/screenshots.mjs [--store | --promo]
+  --store  Render five store screenshots, clean captures, and both promotional tiles (default).
+  --promo  Render only the small (440 × 280) and marquee (1400 × 560) tiles.`);
   if(args.length!==1||!['--help','-h'].includes(args[0]))process.exitCode=1;
 }

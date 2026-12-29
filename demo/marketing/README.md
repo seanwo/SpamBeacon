@@ -16,7 +16,7 @@ Use [brand.css](brand.css) for the shared palette, type, and layouts. Apply thes
 | Paper | `#F5F7F8` | Alternate light background |
 | Sage | `#A8C9C5` | Blank browser background used by Setup and SpamCop |
 
-Use the [existing icon](../../extension/128.png) in its original proportions and colors. Keep the badge circular. Spell the product name **SpamBeacon**. Use the extension’s system sans-serif stack with the Mac system font first. Render final assets on the same Mac for consistent line breaks.
+Preserve the original proportions and colors of the [extension icon](../../extension/128.png) and [vector logo](spambeacon.svg). Keep the badge circular. Spell the product name **SpamBeacon**. Use the extension’s system sans-serif stack with the Mac system font first. Render final assets on the same Mac for consistent line breaks.
 
 ## Layouts
 
@@ -31,6 +31,12 @@ Use the [existing icon](../../extension/128.png) in its original proportions and
 Use `sb-art sb-store` on the store canvas. Put the copy in one wrapper and the captured image in an adjacent `img.sb-window`. The grid uses 64 px side insets, 40 px vertical insets, and a 48 px gap. The background reaches all four square corners. Fit the whole window proportionally. For a detail view, crop to the relevant controls and preserve the surrounding context.
 
 Use `sb-art sb-title-card` with one centered copy wrapper for video. Both layouts share `sb-headline`, `sb-copy`, and optional `sb-accent`. Add `sb-light` to switch to the light palette.
+
+## Promotional tiles
+
+Run `node demo/screenshots.mjs --promo` from the project root to generate `small-tile.png` and `marquee-tile.png` under `demo/screenshots/promo/`. The `--store` run also includes both tiles.
+
+The shared [tile template](../compositions/promo.html) uses the same 1024 × 1024 [vector logo](spambeacon.svg) for both sizes. Update this SVG to change both tiles. If the icon padding or proportions change, check the envelope alignment and badge clearance at both sizes.
 
 ## Editorial checks
 

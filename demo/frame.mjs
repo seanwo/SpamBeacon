@@ -1,7 +1,7 @@
 import {until} from './chrome.mjs';
 
 // Native Chrome view bounds are relative to the parent. Names can span lines.
-export function toolbarIcon(tree,frame){
+function nativeCenter(tree,frame,matches,label){
   const stack=[];
   for(const row of tree.split(/\n(?=\+*id=\d+)/)){
     const node=row.match(/^(\+*)id=\d+/);
@@ -13,12 +13,23 @@ export function toolbarIcon(tree,frame){
     const [,dx,dy,w,h]=bounds.map(Number);
     const x=(stack.at(-1)?.x??frame.left)+dx;
     const y=(stack.at(-1)?.y??frame.top)+dy;
-    stack.push({x,y,depth});
-    if(row.includes('class_name=ToolbarActionView name=SpamBeacon Demo')&&w&&h){
+    stack.push({x,y,depth,row});
+    if(w&&h&&matches(row,stack)){
       return {x:Math.round(x+w/2),y:Math.round(y+h/2)};
     }
   }
-  throw Error('Cannot locate the SpamBeacon icon.');
+  throw Error('Cannot locate '+label+'.');
+}
+
+export function toolbarIcon(tree,frame){
+  return nativeCenter(tree,frame,row=>row.includes('class_name=ToolbarActionView name=SpamBeacon Demo'),'the SpamBeacon icon');
+}
+
+export function tabCloseButton(tree,frame,title){
+  return nativeCenter(tree,frame,(row,stack)=>
+    row.includes('class_name=TabCloseButton ') &&
+    stack.some(node=>node.row.includes('class_name=Tab name='+title+' name_from=')),
+    'the close button for '+title);
 }
 
 export async function recordingFrame(inbox){

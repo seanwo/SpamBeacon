@@ -1,5 +1,5 @@
 import {spawn} from 'node:child_process';
-import {chromeExecutable} from './chrome.mjs';
+import {chromeExecutable,connect} from './chrome.mjs';
 import {prepareRecorder} from './record.mjs';
 import {play} from './play.mjs';
 import {compilePointer} from './motion.mjs';
@@ -32,12 +32,14 @@ async function runScenario(scenario){
   const demo=await prepareDemo(scenario,{marketing:recording});
   try{
     const helper=demo.profile+'/pointer';
+    const usePipe=playback||!!scenario.startTab;
+    if(usePipe)demo.args.push('--remote-debugging-pipe');
     if(playback){
       compilePointer(helper);
-      demo.args.push('--remote-debugging-pipe','--enable-unsafe-extension-debugging');
+      demo.args.push('--enable-unsafe-extension-debugging');
     }
-    const browser=spawn(chrome,[...demo.args,'--user-data-dir='+demo.profile,demo.url],{
-      stdio:playback?['ignore','ignore','ignore','pipe','pipe']:'ignore'
+    const browser=spawn(chrome,[...demo.args,'--user-data-dir='+demo.profile,...demo.tabs],{
+      stdio:usePipe?['ignore','ignore','ignore','pipe','pipe']:'ignore'
     });
     await runBrowser(browser,demo,helper);
   }finally{demo.close()}
@@ -56,11 +58,12 @@ async function runBrowser(browser,demo,helper){
   try{
     if(playback)await play(browser,demo,helper,recording);
     else{
+      if(demo.scenario.startTab)await demo.scenario.beforePlayback({chrome:connect(browser),url:demo.url});
       console.log(demo.scenario.instructions);
       console.log('Quit the demo browser or press Ctrl+C here to end the session.');
     }
   }finally{
-    if(playback&&browser.exitCode===null&&!browser.killed)browser.kill('SIGTERM');
+    if(browser.exitCode===null&&!browser.killed)browser.kill('SIGTERM');
     await closed;
     process.off('SIGINT',stop);
     process.off('SIGTERM',stop);

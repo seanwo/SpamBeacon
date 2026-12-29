@@ -1,5 +1,5 @@
 import {spawn,execFileSync} from 'node:child_process';
-import {existsSync,linkSync,mkdirSync,mkdtempSync,readdirSync,rmSync,statSync} from 'node:fs';
+import {existsSync,linkSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,writeFileSync,rmSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -18,19 +18,43 @@ export function prepareRecorder(){
 export function nextTake(files,id){
   let highest=0;
   for(const name of files){
-    const match=/^([a-z0-9]+)-([0-9]+)\.mov$/i.exec(name);
+    const match=/^([a-z0-9]+)-([0-9]+)\.(?:mov|json)$/i.exec(name);
     if(match?.[1].toLowerCase()===id)highest=Math.max(highest,Number(match[2]));
   }
   if(!Number.isSafeInteger(highest+1))throw Error('Recording number too large');
   return id+'-'+String(highest+1).padStart(3,'0')+'.mov';
 }
 
-export function saveTake(file,directory,id){
-  // Publish only a complete recording. Never overwrite a concurrent take.
+export function timeline(now=()=>performance.now()){
+  const start=now();
+  const markers={start:0};
+  function mark(name){
+    if(!/^[a-z][a-z0-9-]*$/.test(name)||name==='end'||Object.hasOwn(markers,name))
+      throw Error('Invalid or repeated recording marker '+name);
+    markers[name]=Math.round(now()-start)/1000;
+  }
+  function finish(duration){
+    if(!Number.isFinite(duration)||duration<=Object.values(markers).at(-1))
+      throw Error('Invalid movie duration or marker outside the recording.');
+    return {...markers,end:duration};
+  }
+  return {mark,finish};
+}
+
+export function saveTake(file,directory,id,markers){
+  const metadata=file+'.json';
+  writeFileSync(metadata,JSON.stringify({scenario:id,unit:'seconds',markers},null,2)+'\n');
+  // Reserve the sidecar first so a published movie always has its markers.
   for(;;){
     const target=join(directory,nextTake(readdirSync(directory),id));
+    const sidecar=target.replace(/\.mov$/,'.json');
+    try{linkSync(metadata,sidecar)}
+    catch(error){if(error.code==='EEXIST')continue;throw error}
     try{linkSync(file,target);return target}
-    catch(error){if(error.code!=='EEXIST')throw error}
+    catch(error){
+      rmSync(sidecar);
+      if(error.code!=='EEXIST')throw error;
+    }
   }
 }
 
@@ -51,11 +75,14 @@ export async function recordTake(browser,frame,scenario,play){
   try{
     const earlyExit=done.then(()=>{throw Error('Recorder stopped before playback finished.')});
     await Promise.race([new Promise(resolve=>child.stdout.once('data',resolve)),earlyExit]);
+    const {mark,finish}=timeline();
     console.log('Recording '+scenario.name+' at 1920 × 1080.');
-    await Promise.race([play(),earlyExit]);
+    await Promise.race([play(mark),earlyExit]);
     stop();
     await done;
-    console.log('Saved',saveTake(file,recordings,scenario.id));
+    if(browser.exitCode!=null||browser.signalCode||browser.killed)throw Error('Browser closed during recording.');
+    const duration=Number(readFileSync(file+'.duration','utf8'));
+    console.log('Saved movie and markers for',saveTake(file,recordings,scenario.id,finish(duration)));
   }finally{
     browser.off('exit',stop);
     if(!child.stdin.writableEnded)stop();

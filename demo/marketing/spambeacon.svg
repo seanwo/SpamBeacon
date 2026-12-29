@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>SpamBeacon</title>
+  <!-- Match the padded store icon. The gap beneath the flap is transparent. -->
+  <path fill="#65e4bf" d="M19 16h78q4 0 5.5 3.5L61 51a5 5 0 0 1-6 0L13.5 19.5Q15 16 19 16Z
+    M13 28l39 29.5q6 4.5 12 0L103 28v59q0 6-6 6H19q-6 0-6-6Z"/>
+  <circle cx="86" cy="83" r="29" fill="#092531"/>
+  <circle cx="86" cy="83" r="23" fill="#ff812a"/>
+  <path fill="#092531" d="M82 66h8v20h-8zM82 93h8v7h-8z"/>
+</svg>

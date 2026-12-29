@@ -67,7 +67,7 @@ function buildExtension(target,scenario,originalURL,marketing){
     for(const name of ['picker.mjs','finder.css'])
       copyFileSync(join(demo,scenario.id,name),join(target,name));
   }
-  const targetInfo={id:scenario.id,firstUse:scenario.firstUse,filePicker:!!scenario.exportMessage,pathPattern:scenario.pathPattern,originalURL};
+  const targetInfo={id:scenario.id,messages:scenario.messages,firstUse:scenario.firstUse,filePicker:!!scenario.exportMessage,pathPattern:scenario.pathPattern,originalURL};
   writeFileSync(join(target,'origin.mjs'),'export const target='+JSON.stringify(targetInfo)+';\n');
   const html=readFileSync(join(source,'report.html'),'utf8');
   if(!html.includes('src="report.mjs"'))throw Error('Unexpected review page entry point');
@@ -112,6 +112,9 @@ export async function prepareDemo(scenario,{marketing=false}={}){
     const args=['--use-mock-keychain','--no-first-run','--no-default-browser-check','--disable-infobars',
       '--disable-background-networking','--disable-sync','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
       '--disable-extensions-except='+extension,'--load-extension='+extension];
-    return {profile,extension,args,scenario,originalURL,url:origin+'/index.html',close};
+    const url=origin+'/index.html';
+    const tabs=[url];
+    if(scenario.startTab)tabs.push(new URL(scenario.startTab,url).href);
+    return {profile,extension,args,scenario,originalURL,url,tabs,close};
   }catch(error){close();throw error}
 }

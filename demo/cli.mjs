@@ -1,11 +1,13 @@
 import * as gmail from './scenarios/gmail.mjs';
 import * as outlook from './scenarios/outlook.mjs';
+import * as paste from './scenarios/paste.mjs';
 import * as proton from './scenarios/proton.mjs';
 import * as yahoo from './scenarios/yahoo.mjs';
+import * as batch from './scenarios/batch.mjs';
 import * as spamcop from './scenarios/spamcop.mjs';
 import * as setup from './scenarios/setup.mjs';
 
-const scenarios=[setup,gmail,outlook,yahoo,proton,spamcop];
+const scenarios=[setup,gmail,outlook,yahoo,paste,proton,batch,spamcop];
 
 export const help=`SpamBeacon local demo
 Usage: node demo/start.mjs <scenario> [--auto | --record]
@@ -28,10 +30,13 @@ Examples:
   node demo/start.mjs gmail --record
   node demo/start.mjs outlook --record
   node demo/start.mjs yahoo --record
+  node demo/start.mjs paste --record
   node demo/start.mjs proton --record
+  node demo/start.mjs batch --record
   node demo/start.mjs spamcop --record
 
 Movies: demo/recordings/<scenario>-001.mov, -002.mov, ...
+Each movie has a matching .json file with editing markers in seconds.
 Each scenario has its own sequence. Recording requires macOS screen capture access.
 Playback moves your pointer. API checks and reports are simulated.`;
 

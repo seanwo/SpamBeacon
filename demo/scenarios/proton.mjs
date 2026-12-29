@@ -17,25 +17,33 @@ export const exportMessage=[
   '',offer.headline,'',offer.body,'',offer.action,''
 ].join('\r\n');
 
-export async function acquire({cursor,inbox,capture,url}){
+export async function acquire({mark,cursor,inbox,capture,url}){
+  mark('open-spam');
   await cursor.click(inbox,'#spam');
   await pause(1300);
+  mark('open-message');
   await cursor.click(inbox,'.featured .subject');
   await pause(2700);
+  mark('open-menu');
   await cursor.click(inbox,'#more');
   await pause(1100);
+  mark('export');
   await cursor.click(inbox,'#export');
   await pause(1800);
+  mark('save');
   await cursor.click(inbox,'#save');
   await until(()=>inbox.evaluate('document.querySelector("#saved").hidden===false'),'saved email.eml');
   await pause(1400);
+  mark('open-extension');
   return capture(url);
 }
 
-export async function importFile(page,cursor){
+export async function importFile(page,cursor,{mark}){
   await until(()=>page.evaluate('document.querySelector("#count").textContent==="0"'),'empty queue');
-  for(const selector of ['#fileToggle','#choose','#emlRow','#openFile']){
+  const steps=[['import','#fileToggle'],['choose-file','#choose'],['select-file','#emlRow'],['open-file','#openFile']];
+  for(const [action,selector] of steps){
     await pause(1000);
+    mark(action);
     await cursor.click(page,selector);
   }
 }
