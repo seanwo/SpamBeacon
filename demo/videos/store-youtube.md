@@ -34,8 +34,8 @@ Chapters
 00:00 Meet SpamBeacon
 00:13 Capture spam from Gmail, Outlook, and Yahoo Mail
 00:41 Import a saved email or copy and paste the original email source
-00:55 Choose where to send your reports
-01:06 See which reports went through
+00:55 Report multiple emails at once
+01:06 Nice work!
 
 Demonstrations use fictional emails and simulated reporting services to protect privacy and prevent unintended submissions.
 ```

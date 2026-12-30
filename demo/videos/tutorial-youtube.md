@@ -18,17 +18,17 @@ If you also want to report to Spam.org, repeat those steps with a separate Spam.
 You can use SpamCop on its own without an API key. Sign in to SpamCop before preparing a report and review the recipients before sending it.
 
 Chapters
-00:00 Which accounts do you need?
-00:17 Add and check your API keys in SpamBeacon
-01:06 Report spam from Gmail
-01:44 Report spam from Outlook
-02:23 Report spam from Yahoo Mail
-03:01 Copy and paste the original email source from Gmail
-03:23 Save an email from Proton Mail and import it
-04:10 Review and report several emails at once
-04:44 Check report status and find dashboard links
-05:03 Review and send a report on SpamCop
-05:30 Which emails should you avoid reporting?
+00:00 Accounts and API keys
+00:17 Setting up SpamBeacon
+01:06 Capturing spam from Gmail
+01:44 Capturing spam from Outlook
+02:24 Capturing spam from Yahoo Mail
+03:02 Copying and pasting the original email source
+03:24 Importing a saved email from Proton Mail
+04:11 Reporting multiple emails at once
+04:45 Reviewing your results
+05:04 Reporting through SpamCop
+05:30 Reporting responsibly
 
 Helpful links
 Get SpamBeacon for Chrome
