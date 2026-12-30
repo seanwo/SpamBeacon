@@ -15,9 +15,9 @@ const tutorial=[
 
 const information={
   accounts:[
-    ['Spamhaus','Free account and API key'],
+    ['Spamhaus','Free account and API key','Required'],
     ['Spam.org','Free account and API key','Optional'],
-    ['SpamCop','Signed-in account','Optional']
+    ['SpamCop','Free account','Optional']
   ],
   methods:[
     ['Capture','Gmail, Outlook, and Yahoo Mail'],
