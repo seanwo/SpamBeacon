@@ -1,3 +1,4 @@
+import {renderReadme} from './compositions/readme.mjs';
 import {videos,titlePath,chapterPath,videoPaths} from './video/art.mjs';
 import {chapters,renderChapter} from './compositions/chapters.mjs';
 import {spawn} from 'node:child_process';
@@ -182,9 +183,9 @@ async function chapterArt(chrome,needed){
   return images;
 }
 
-async function withBrowser(render){
+async function withBrowser(render,id='review'){
   const executable=chromeExecutable();
-  const demo=await prepareDemo({id:'review',background:'setup'},{marketing:true});
+  const demo=await prepareDemo({id,background:'setup'},{marketing:true});
   try{
     const browser=spawn(executable,[...demo.args,'--headless=new','--remote-debugging-pipe',
       '--user-data-dir='+demo.profile,demo.url],
@@ -199,9 +200,9 @@ async function withBrowser(render){
   }finally{demo.close()}
 }
 
-function saveImages(images){
+function saveImages(images,directory=output){
   for(const [name,data] of images){
-    const file=join(output,name);
+    const file=join(directory,name);
     mkdirSync(dirname(file),{recursive:true});
     writeFileSync(file,data);
     console.log('Saved',file);
@@ -224,4 +225,44 @@ export async function generateVideoGraphics(needed=new Set(videoPaths)){
     ...await chapterArt(chrome,needed)
   ]);
   saveImages(images);
+}
+
+async function captureSettings(page){
+  await page.evaluate("document.querySelector('#keyToggle').click();true");
+  await until(()=>page.evaluate(`
+    !document.querySelector('#settings').hidden &&
+    document.querySelectorAll('#keyPanels input:checked').length===4 &&
+    document.querySelectorAll('#accessChoices input:checked').length===3 &&
+    [...document.querySelectorAll('#keyPanels .keystate')].filter(el=>el.textContent==='Saved on this device').length===2 &&
+    [...document.querySelectorAll('input[type=password]')].every(el=>!el.value)
+  `),'saved demo credentials, terms and webmail access');
+  await page.evaluate('document.activeElement.blur();true');
+  return screenshot(page,1040,1486);
+}
+
+async function readmeWebp(page,png,thumbnail=false){
+  const {result,exceptionDetails}=await page.call('Runtime.evaluate',{
+    expression:`(${renderReadme})('data:image/png;base64,${png.toString('base64')}',${thumbnail})`,
+    awaitPromise:true,returnByValue:true
+  });
+  if(exceptionDetails||!result.value?.startsWith('data:image/webp;base64,'))
+    throw Error('Could not render README image');
+  return Buffer.from(result.value.split(',')[1],'base64');
+}
+
+export async function generateReadmeGraphics(){
+  const images=await withBrowser(async(chrome,demo)=>{
+    const page=await openReview(chrome,demo.url);
+    const main=await captureQueue(page,sample,1);
+    const settings=await captureSettings(page);
+    const opening=titlePath('store','opening');
+    const [[,thumbnail]]=await titleCards(chrome,'opening',new Set([opening]));
+    const canvas=await chrome.page(demo.url);
+    return [
+      ['main.screenshot.webp',await readmeWebp(canvas,main)],
+      ['settings.screenshot.webp',await readmeWebp(canvas,settings)],
+      ['store-thumbnail.webp',await readmeWebp(canvas,thumbnail,true)]
+    ];
+  },'readme');
+  saveImages(images,fileURLToPath(new URL('../docs/images/',import.meta.url)));
 }

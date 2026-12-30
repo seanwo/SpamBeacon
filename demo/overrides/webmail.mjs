@@ -3,7 +3,7 @@ import {webmailProviders as providers} from './readers.mjs';
 import {target} from './origin.mjs';
 export {visibleSource} from './readers.mjs';
 
-export const webmailProviders=target.firstUse?providers:providers.map(({id,name})=>({id,name,origins:[]}));
+export const webmailProviders=target.firstUse||target.id==='readme'?providers:providers.map(({id,name})=>({id,name,origins:[]}));
 
 export function webmailTarget(url){
   const {originalURL,id,pathPattern}=target;

@@ -6,6 +6,16 @@
 
 SpamBeacon helps you review and report unwanted email to multiple spam and abuse reporting services from one convenient window.
 
+## See SpamBeacon in action
+
+Click the image below to watch a quick overview.
+
+<p align="center">
+  <a href="https://youtu.be/P7cjOsW3Y50"><img src="docs/images/store-thumbnail.webp" width="600" alt="Watch the SpamBeacon overview on YouTube (1:23)"></a>
+</p>
+
+Ready to get started? [Watch the step-by-step tutorial.](https://youtu.be/RoB9Ms9JcoA)
+
 ## How it works
 
 Capture, paste, or import suspicious emails, review them, and submit reports to your chosen services.

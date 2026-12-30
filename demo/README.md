@@ -4,7 +4,11 @@ See the [marketing style guide](marketing/README.md) for shared colors, typograp
 
 From the repository root, run `node demo/recordings.mjs --help` or use `-h` for the available scenarios and switches. Choose `setup` for first use or choose `gmail`, `outlook`, `yahoo`, or `proton` for reporting. Choose `paste` to copy a Gmail original into SpamBeacon. Choose `batch` for multiple messages. Choose `spamcop` for the separate manual reporting flow. Every run requires a scenario. Use `all` with `--record` or `--clean`. The launcher looks in the macOS Playwright cache for Chrome for Testing. Set `DEMO_CHROME` to the executable path to use a different Chrome for Testing installation.
 
-All `--record` scenarios and store screenshots use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
+All `--record` scenarios, store screenshots, and README screenshots use `v1.0.0` in the temporary demo manifest. Manual and `--auto` runs use the current extension version.
+
+## Refresh the GitHub README
+
+Run `node demo/screenshots.mjs --readme` to update the three tracked WebPs in `docs/images/`. The review window uses `sample.eml`. Settings uses saved fictional keys, accepted terms, and simulated webmail grants. The store opening gets a play button only on the README copy. Neither `all` nor cleanup touches these files.
 
 ## Build the videos
 

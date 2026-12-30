@@ -84,12 +84,15 @@ test('screenshots all runs each generator once and keeps the store default',t=>{
   const {root,run}=sandbox(t,[]);
   writeFileSync(join(root,'graphics.mjs'),`
     export const groups=new Map([['--store',[]],['--video',[]]]);
+    export function generateReadmeGraphics(){console.log('readme')}
     export function generateStoreGraphics(){console.log('store')}
     export function generateVideoGraphics(){console.log('video')}
   `);
   assert.equal(run('screenshots all'),'store\nvideo\n');
   assert.equal(run('screenshots'),'store\n');
   assert.equal(run('screenshots --video'),'video\n');
+  assert.equal(run('screenshots --readme'),'readme\n');
+  run('screenshots --readme --clean',1);
   run('screenshots all --video',1);
 });
 
