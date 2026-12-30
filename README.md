@@ -6,6 +6,8 @@
 
 SpamBeacon helps you review and report unwanted email to multiple spam and abuse reporting services from one convenient window.
 
+![Chrome Web Store — Pre-release](docs/images/status/pre-release.svg)
+
 ## See SpamBeacon in action
 
 Click the image below to watch a quick overview.
